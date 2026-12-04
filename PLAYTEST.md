@@ -110,7 +110,9 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Keys harbour run (second session) | Reached buoy 6 of 7 in the boat with real keys. It caught on the island shore on the way to buoy 7 when the 4-minute test cap ended the run; the route to buoy 7 needs a check for a clear water line |
 | Top speed (second session) | Passed, $150 |
 | Emergency stop (second session) | Passed, $180: above 90 mph, then stopped inside the Emerald Springs marker, waiting at red lights on the way |
-| Getaway (second session) | Got the star, then the car pinned against the road edge over water while fleeing (bug 5). Not rerun |
+| Getaway (second session) | First try: got the star, then the car pinned against the road edge over water while fleeing (bug 5). After the fix: the driver rammed traffic up to three stars, snagged on a kerb, and the police busted it. The job failed with "Busted · the police caught you" and a $150 fine, which is the intended result |
+| Driving test (second session) | Passed, $220, stopping at red lights along the route |
+| VIP Vice Beach → Mount Kalaga (second session) | Passed, $380, with no offences |
 | Coastal flight (second session) | Not reached: the 4-minute test cap ran out while walking and swimming about 900 m to the plane |
 
 Bugs found and fixed:
@@ -121,7 +123,7 @@ Bugs found and fixed:
 - **Cars stopped dead at road edges (bug 5).** In the base build, a car whose next step would leave solid ground (a road edge over water, a shoreline) simply doesn't move, and holding W keeps a phantom speed. Cars, the truck and boats that are pressed against a wall or an edge now try the move at up to ±60° from their heading and slide along the first clear direction, turning slightly to follow it; if nothing is clear they bounce back. With W held at 25° into the water edge of the Vice Beach–Emerald Springs road, the car slid along the edge from 341 m to 684 m at full speed instead of stopping.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
-Not covered by real-key runs in the time available: the last buoy of the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
+Not covered by real-key runs in the time available: the last buoy of the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, Most wanted, the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
 
