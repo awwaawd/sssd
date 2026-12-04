@@ -68,3 +68,10 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
 - **Mission logic only:** a test script placed the right vehicle (or the player) on each step in turn, with speed 0 and the dump bed raised where needed. All 24 scripted jobs completed and paid out. The District tour job was not scripted; it completes when the J tour is finished. This proves the step, stop, dump, ring, landing and on-foot checks, not that each route is comfortable to drive.
 - **Marker placement:** every ground marker was checked against the game's own ground and collision rules. Road and pad markers sit on drivable ground with no wall, buoys are on water, and sign markers are walkable. Two markers were inside buildings and were moved to the nearest free spot.
 - **Not yet driven end to end with real keys:** every job, because the game runs below 1 fps in software WebGL here. Race time limits are estimates (route length at about 36 units/s), so they may be too tight or too loose.
+
+## Traffic and pedestrians (added 2026-12-04)
+
+- **Traffic:** 10 cars drive the roads between districts in the right-hand lane and pick a new road at each district centre. They brake for the player and for cars ahead. Driving into one knocks your car back.
+- **Pedestrians:** 16 people walk between random spots in the six districts, pausing now and then. They jump aside when you drive at them above walking speed. They don't take damage.
+- **Tested:** the game loads with no errors. All 10 cars and 16 pedestrians spawn, and the cars kept moving through the capture. A wide shot shows cars in their lane on the Vice Beach roads and a pedestrian on the pad. Draw calls are about 170.
+- **Not tested:** braking for the player, the collision knock-back, and pedestrian dodging have not been seen in the browser.
