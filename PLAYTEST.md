@@ -107,6 +107,7 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Seashell | One picked up while driving; paid $25 |
 | District sightseeing (second session) | First two signs reached on foot with real W/A/D, including the moved Shoeless Keys sign. Stopped by the test's 4-minute cap on the long walk to Grassrivers, not by a bug |
 | Quarry haul (second session) | Passed, $420: walked to the dump truck, E, loaded at the quarry face, stopped at the port and pressed G |
+| Keys harbour run (second session) | Reached buoy 6 of 7 in the boat with real keys. It caught on the island shore on the way to buoy 7 when the 4-minute test cap ended the run; the route to buoy 7 needs a check for a clear water line |
 
 Bugs found and fixed:
 
@@ -115,9 +116,11 @@ Bugs found and fixed:
 - **Cars stuck to walls with a phantom speed.** Driving into a building held the car against it, with the speedometer showing about 21 mph while the car stood still. A car that is pressed against something now bounces back.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
-Not covered by real-key runs in the time available: the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
+Not covered by real-key runs in the time available: the last buoy of the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
+
+- When a job needs a boat or the plane and you are far away, the only hint is the distance. Walking or swimming 600–900 m there takes minutes. A note such as "drive a car closer first" would help.
 
 - Traffic and the player can wait on each other at a district centre for a few seconds until the traffic car pulls round.
 - The wanted level can rise during ordinary jobs from small bumps with traffic, and a bust doesn't affect the job you're on.
