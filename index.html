@@ -942,4 +942,49 @@ if(jet){const g=jet.g;for(const o of g.children)o.visible=false;
 window.vehicleModels={boats:boatRigs.length,truck:!!truck,plane:!!jet,player:player.children.length};
 })();
 </script>
+<script>
+// Building detail and sky tint: window bands on all four sides with mullions, windows that light up at night,
+// storefronts with awnings at street level, balconies on taller blocks, and clouds that darken with the time of day.
+// Everything is added at load, before the static batch is built, so it merges into a handful of draw calls.
+(()=>{
+const R=THREE;
+// Each building() call leaves a roof cap: colour 0xece2d8, 0.6 tall, at y=h+1.8, sized (w+.7, d+.7).
+const caps=[];scene.traverse(o=>{if(o.isMesh&&o.geometry===boxGeo&&o.material?.color?.getHex()===0xece2d8&&Math.abs(o.scale.y-.6)<1e-3&&o.position.y>5)caps.push(o)});
+const frame=new R.MeshStandardMaterial({color:0xdfe3e0,roughness:.6}),lit=new R.MeshStandardMaterial({color:0x34505f,emissive:0xffd49a,emissiveIntensity:0,roughness:.2,metalness:.2}),
+ shop=new R.MeshStandardMaterial({color:0x1d2c36,emissive:0xffe2b0,emissiveIntensity:0,roughness:.1,metalness:.3}),door=new R.MeshStandardMaterial({color:0x3b2f28,roughness:.7}),
+ slab=new R.MeshStandardMaterial({color:0xf1ede4,roughness:.7}),rail=new R.MeshStandardMaterial({color:0x8c979c,roughness:.4,metalness:.5}),
+ awnings=[0xd1495b,0x2a9d8f,0xf4a261,0x3f7fbf,0xe9c46a].map(c=>new R.MeshStandardMaterial({color:c,roughness:.8,side:R.DoubleSide})),band=[mat(0x40647b),mat(0x5394a7)];
+const plane=new R.PlaneGeometry(1,1);let seed=17;const rnd=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+// Parts are collected per material and 260 m tile, then merged here; the game's own static batch may already have run.
+const parts=new Map(),tmpO=new R.Object3D();
+const put=(geo,m,x,y,z,sx,sy,sz,ry=0,rx=0)=>{tmpO.position.set(x,y,z);tmpO.scale.set(sx,sy,sz);tmpO.rotation.set(rx,ry,0,'YXZ');tmpO.updateMatrix();const k=Math.floor(x/260)+','+Math.floor(z/260);if(!parts.has(m))parts.set(m,new Map());const t=parts.get(m);if(!t.has(k))t.set(k,[]);t.get(k).push([geo,tmpO.matrix.clone()])};
+function flush(){let meshes=0;for(const [m,tiles] of parts)for(const list of tiles.values()){let nv=0,ni=0;for(const [g] of list){nv+=g.attributes.position.count;ni+=g.index.count}
+  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),idx=new Uint32Array(ni),v=new V(),nm=new R.Matrix3();let ov=0,oi=0;
+  for(const [g,M] of list){const P=g.attributes.position,N=g.attributes.normal,I=g.index;nm.getNormalMatrix(M);for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(M);pos.set([v.x,v.y,v.z],(ov+i)*3);v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();nor.set([v.x,v.y,v.z],(ov+i)*3)}
+   for(let i=0;i<I.count;i++)idx[oi++]=ov+I.getX(i);ov+=P.count}
+  const geo=new R.BufferGeometry();geo.setAttribute('position',new R.BufferAttribute(pos,3));geo.setAttribute('normal',new R.BufferAttribute(nor,3));geo.setIndex(new R.BufferAttribute(idx,1));geo.computeBoundingSphere();
+  const mesh=new R.Mesh(geo,m);mesh.matrixAutoUpdate=false;mesh.receiveShadow=true;mesh.castShadow=m===slab||m===rail||awnings.includes(m);mesh.name='building-detail';scene.add(mesh);meshes++}return meshes}
+let n=0;
+for(const c of caps){const x=c.position.x,z=c.position.z,w=c.scale.x-.7,d=c.scale.z-.7,h=c.position.y-1.8;n++;
+ // Faces: [normal x, normal z, half-depth to the face, face width, existing band?]. The base build only banded +z and +x.
+ const faces=[[0,1,d/2,w,true],[0,-1,d/2,w,false],[1,0,w/2,d,true],[-1,0,w/2,d,false]];
+ for(const [nx,nz,off,fw,has] of faces){const ry=Math.atan2(nx,nz),cx=x+nx*off,cz=z+nz*off,tx=-nz,tz=nx,bw=fw*(nx?.8:.78);
+  for(let k=4;k<h;k+=3.8){const y=k+1.5;if(!has)put(boxGeo,band[nx?1:0],cx+nx*.04,y,cz+nz*.04,nx?.08:bw,1.1,nx?bw:.08);
+   const cells=Math.max(2,Math.round(bw/1.5)),cw=bw/cells;
+   for(let i=0;i<cells;i++){const u=-bw/2+cw*(i+.5);if(rnd()<.38)put(plane,lit,cx+nx*.09+tx*u,y,cz+nz*.09+tz*u,cw*.82,.9,1,ry);
+    if(i)put(plane,frame,cx+nx*.1+tx*(u-cw/2),y,cz+nz*.1+tz*(u-cw/2),.1,1.1,1,ry)}
+   put(plane,frame,cx+nx*.1,y-.6,cz+nz*.1,bw+.1,.12,1,ry);
+   // Balconies on the street face of taller blocks, every other floor.
+   if(nz===1&&h>14&&((k-4)/3.8)%2===1){put(boxGeo,slab,cx,y-.7,cz+.55,bw*.9,.14,1.1);put(boxGeo,rail,cx,y-.25,cz+1.08,bw*.9,.06,.06);for(let i=0;i<=6;i++)put(boxGeo,rail,cx-bw*.45+bw*.9*i/6,y-.45,cz+1.08,.05,.45,.05)}}
+  // Street level on the front face: shop glass, a door and an awning.
+  if(nz===1&&h>=5){const sw=w*.8;put(plane,shop,cx-sw*.08,2.7,cz+.05,sw*.75,1.7,1);put(plane,door,cx+sw*.4,2.45,cz+.06,.95,1.9,1);put(plane,frame,cx-sw*.08,3.62,cz+.07,sw*.78,.14,1);
+   put(boxGeo,awnings[n%awnings.length],cx-sw*.08,4.05,cz+.7,sw*.8,.08,1.5,0,.32)}}}
+const detailMeshes=flush();
+// Clouds: their own material so they can follow the time of day instead of staying white at night.
+const cloudMat=new R.MeshLambertMaterial({color:0xf5f7f6});let clouds=0;scene.traverse(o=>{if(o.isMesh&&o.geometry===cloudGeo&&o.position.y>100){o.material=cloudMat;clouds++}});
+const tint=[[0xf5f7f6,0,0],[0xf6cdb6,.3,.35],[0x2c3550,1.15,1]];let shown=-1;
+const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene&&shown!==light){shown=light;const [cc,win,sh]=tint[light];cloudMat.color.setHex(cc);lit.emissiveIntensity=win;shop.emissiveIntensity=sh}base(s,c)};
+window.buildingDetail={buildings:n,clouds,meshes:detailMeshes};
+})();
+</script>
 </body></html>
