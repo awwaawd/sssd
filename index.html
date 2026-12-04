@@ -618,4 +618,90 @@ renderer.render=(s,c)=>{if(s===scene){frame++;if(frame===2){probe=new Map();scen
  base(s,c)};
 })();
 </script>
+<script>
+// Missions: a first-run tutorial, a job board (O) with taxi fares, deliveries, races, a quarry haul, a boat run,
+// a flight, sightseeing and stunts, plus seashell collectibles. Cash and best times are saved in localStorage.
+(()=>{
+const R=THREE,save=(()=>{try{return JSON.parse(localStorage.getItem('leonida.save'))||null}catch{return null}})()||{cash:0,done:{},shells:[],tutorial:false};
+const store=()=>{try{localStorage.setItem('leonida.save',JSON.stringify(save))}catch{}};
+const at=(i,j,t)=>[pads[i][0]+(pads[j][0]-pads[i][0])*t,pads[i][1]+(pads[j][1]-pads[i][1])*t];
+const linked=(a,b)=>links.some(([i,j])=>i===a&&j===b||i===b&&j===a);
+function path(a,b){const prev=new Map([[a,null]]),q=[a];for(let n=0;n<q.length;n++)for(const [i,j] of links){const o=i===q[n]?j:j===q[n]?i:null;if(o!==null&&!prev.has(o)){prev.set(o,q[n]);q.push(o)}}const r=[];for(let n=b;n!==null;n=prev.get(n))r.unshift(n);return r}
+// Road waypoints along a chain of linked districts, so routes never ask the player to leave the road.
+function roadRoute(chain,{r=16,every=2}={}){const s=[];for(let k=0;k<chain.length-1;k++){const a=chain[k],b=chain[k+1],seg=linked(a,b)?[a,b]:path(a,b);for(let m=0;m<seg.length-1;m++){for(let q=1;q<=every;q++){const [x,z]=at(seg[m],seg[m+1],q/(every+1));s.push({x,z,r,label:'Checkpoint'})}const [x,z]=pads[seg[m+1]];s.push({x,z,r,label:regions[seg[m+1]][0]})}}return s}
+const len=st=>{let d=0;for(let i=1;i<st.length;i++)d+=Math.hypot(st[i].x-st[i-1].x,st[i].z-st[i-1].z);return d};
+const name=i=>regions[i][0];const M=[];
+// Nudge a marker to the nearest walkable, unobstructed spot.
+function free(x,z,r=.95){for(let d=0;d<60;d+=2)for(let a=0;a<6.28;a+=.5){const u=x+Math.cos(a)*d,w=z+Math.sin(a)*d,y=surface(u,w);if(y>=1.4&&!blocked(u,w,y,r))return {x:u,z:w}}return {x,z}}
+// Taxi fares: pick up at one district centre, drop off at another. Stop fully to load and unload.
+for(const [a,b,who] of [[0,3,'a surfer heading inland'],[3,4,'a pilot late for a flight'],[4,5,'a hiker'],[5,3,'a quarry engineer'],[2,0,'a zookeeper going to the beach'],[1,2,'a tourist from the marina'],[0,1,'a couple going to the keys'],[4,2,'a vet called to the zoo']]){
+ const steps=[{x:pads[a][0]+6,z:pads[a][1],r:12,stop:true,label:'Pick up '+who+' in '+name(a)},{x:pads[b][0]+6,z:pads[b][1],r:12,stop:true,label:'Drop off in '+name(b)}];
+ M.push({id:'taxi-'+a+'-'+b,cat:'Taxi',title:name(a)+' → '+name(b),desc:'Pick up '+who+' and drive them to '+name(b)+'. Come to a full stop at each marker.',need:'car',steps,limit:Math.round(len([{x:pads[a][0],z:pads[a][1]},...path(a,b).map(i=>({x:pads[i][0],z:pads[i][1]}))])/14+45),reward:120+Math.round(len(steps)*.25),from:a})}
+// Courier deliveries: three stops on the roads.
+for(const [n,chain] of [['Beach parcels',[0,1,2]],['Inland supplies',[3,4,5]],['Fort and port',[5,4,2]],['Keys to quarry',[1,0,3]]]){const steps=chain.slice(1).map((c,i)=>{const [x,z]=at(chain[i],c,.5);return {x,z,r:12,stop:true,label:'Deliver parcel '+(i+1)+' on the road to '+name(c)}});steps.push({x:pads[chain.at(-1)][0],z:pads[chain.at(-1)][1],r:14,stop:true,label:'Return the van keys in '+name(chain.at(-1))});
+ M.push({id:'courier-'+chain.join(''),cat:'Courier',title:n,desc:'Deliver parcels to each stop. Stop at each marker to hand one over.',need:'car|utility',steps,limit:Math.round(len(steps)/12+80),reward:220,from:chain[0]})}
+// Races: checkpoint sprints along the roads against the clock.
+for(const [n,chain] of [['Coastal Sprint',[0,1,2]],['Inland Loop',[3,4,5,3]],['Grand Circuit',[0,3,5,4,2,1,0]],['Fort Dash',[3,5]],['Zoo Run',[2,4,3]]]){const steps=roadRoute(chain);M.push({id:'race-'+chain.join(''),cat:'Race',title:n,desc:'Drive through every checkpoint before the clock runs out. Stay on the road: cars stall on sand and shoreline.',need:'car',steps,limit:Math.round(len(steps)/36+12),reward:150+Math.round(len(steps)*.2),from:chain[0],race:true})}
+// Quarry haul: load rock at the quarry, then dump it at the port with G.
+M.push({id:'haul',cat:'Work',title:'Quarry haul',desc:'Take the yellow dump truck, load rock at the quarry, then raise the bed (G) at the port drop.',need:'utility',steps:[{x:-150,z:-60,r:12,stop:true,label:'Load rock at the quarry face'},{...free(-440,-130,1.4),r:14,stop:true,dump:true,label:'Stop at the port drop and press G to dump'}],limit:240,reward:420,from:3});
+// Boat run: water checkpoints around the keys.
+const water=(x,z)=>surface(x,z)<1.3;const boatPts=[[330,520],[345,600],[300,660],[200,668],[100,640],[20,560],[300,470]].filter(([x,z])=>water(x,z));
+if(boatPts.length>2)M.push({id:'boat',cat:'Water',title:'Keys harbour run',desc:'Take a boat from the marina and pass every buoy around Shoeless Keys.',need:'boat',steps:boatPts.map(([x,z],i)=>({x,z,r:16,label:'Buoy '+(i+1)+' of '+boatPts.length})),limit:Math.round(len(boatPts.map(([x,z])=>({x,z})))/14+60),reward:300,from:1});
+// Flight: rings in the air, then land back on the VCIA runway.
+M.push({id:'flight',cat:'Air',title:'Coastal flight',desc:'Take off from VCIA, fly through every ring (R climb, F descend), then land on the runway and stop.',need:'plane',steps:[[-380,-94,22],[-220,-40,40],[-40,40,55],[200,120,55],[380,150,40],[120,-150,50],[-250,-110,30]].map(([x,z,y],i)=>({x,z,y,r:14,label:'Ring '+(i+1)+' of 7'})).concat([{x:-468,z:-94,r:30,stop:true,land:true,label:'Land on the VCIA runway and stop'}]),limit:260,reward:500,from:4});
+// Sightseeing on foot: walk to each district sign.
+M.push({id:'sights',cat:'Explore',title:'District sightseeing',desc:'On foot, visit the sign in every district. Use X to recover to a district centre if you get stuck.',need:'foot',steps:regions.map(([n,x,z])=>({...free(x+29,z-31,.5),r:7,label:'Walk to the '+n+' sign'})),limit:0,reward:250,from:0});
+// Stunts and challenges.
+M.push({id:'speed',cat:'Challenge',title:'Top speed',desc:'In a car, reach 110 mph. The long coast roads work best.',need:'car',steps:[{x:0,z:0,r:0,any:true,cond:()=>Math.abs(ride.speed)*2.24>=110,label:'Reach 110 mph'}],limit:90,reward:150,from:0});
+M.push({id:'brake',cat:'Challenge',title:'Emergency stop',desc:'Get above 90 mph, then stop inside the marker in Emerald Springs.',need:'car',steps:[{x:0,z:0,r:0,any:true,cond:()=>Math.abs(ride.speed)*2.24>=90,label:'Get above 90 mph'},{x:pads[3][0],z:pads[3][1],r:14,stop:true,label:'Stop inside the Emerald Springs marker'}],limit:150,reward:180,from:3});
+M.push({id:'altitude',cat:'Challenge',title:'Cloud base',desc:'Climb the plane to 350 ft, then land anywhere flat and stop.',need:'plane',steps:[{x:0,z:0,r:0,any:true,cond:()=>ride.g.position.y*3.28>=350,label:'Climb to 350 ft (hold R)'},{x:0,z:0,r:0,any:true,cond:()=>ride.g.position.y<3&&Math.abs(ride.speed)<4,label:'Land and stop'}],limit:200,reward:220,from:4});
+M.push({id:'tour',cat:'Explore',title:'District tour',desc:'The original six-district tour. Press J to start it any time; finishing it pays out here too.',need:'',steps:[{x:0,z:0,r:0,any:true,cond:()=>tourProgress?.completed,label:'Finish the J district tour'}],limit:0,reward:300,from:0});
+// Tutorial shown on first run.
+const tutorial={id:'tutorial',cat:'Start',title:'Getting started',desc:'Learn to drive and find work.',need:'',steps:[{x:0,z:0,r:0,any:true,cond:()=>ride?.kind==='car',label:'Walk to the red car (W/A/S/D) and press E to get in'},{...(([x,z])=>({x,z}))(at(0,3,.14)),r:14,label:'Drive to the yellow marker: W accelerates, A/D steer, Space brakes'},{x:0,z:0,r:0,any:true,cond:()=>board.open,label:'Press O to open the job board'}],limit:0,reward:50};
+// HUD: objective panel, cash, and the job board.
+const css=document.createElement('style');css.textContent='#obj{position:absolute;left:18px;top:74px;width:min(330px,80vw);background:#112331dc;border:1px solid #f5d76e66;border-radius:12px;padding:10px 12px;line-height:1.45}#obj b{color:#f5d76e}#obj .t{float:right;color:#ffe9a6}#cash{position:absolute;left:18px;top:66px;transform:translateY(-100%);color:#b7f5c8;font-weight:600;letter-spacing:.05em}#board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:84vh;overflow:auto;background:#0f1f2bf2;border:1px solid #c8eeeb66;border-radius:14px;padding:16px;pointer-events:auto}#board h2{margin:0 0 4px}#board .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}#board .job{background:#183344;border:1px solid #3b6a73;border-radius:10px;padding:9px}#board .job small{display:block;margin:3px 0 6px}#board .cat{color:#f5d76e;font-size:12px;letter-spacing:.08em}#board .done{color:#9be7b0}#big{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:30px;font-weight:700;text-shadow:0 3px 14px #000a;text-align:center}';document.head.append(css);
+const obj=document.createElement('div');obj.id='obj';const cash=document.createElement('div');cash.id='cash';const big=document.createElement('div');big.id='big';const boardEl=document.createElement('div');boardEl.id='board';boardEl.hidden=true;ui.append(obj,cash,big,boardEl);
+const board={open:false};let bigUntil=0;function shout(t,c='#fff'){big.textContent=t;big.style.color=c;bigUntil=elapsed+3.2}
+function renderBoard(){boardEl.replaceChildren();const h=document.createElement('h2');h.textContent='Job board';const sub=document.createElement('small');sub.textContent='Pick a job, then follow the yellow marker and the yellow line on the minimap. O closes this board. Cash: $'+save.cash+' · Jobs done: '+Object.keys(save.done).length+'/'+M.length+' · Seashells: '+save.shells.length+'/'+shells.length;boardEl.append(h,sub);
+ if(active){const b=document.createElement('button');b.textContent='Abandon current job: '+active.m.title;b.onclick=()=>{finish(false,'Job abandoned');toggleBoard()};boardEl.append(document.createElement('br'),b)}
+ const grid=document.createElement('div');grid.className='grid';for(const m of M){const d=document.createElement('div');d.className='job';const c=document.createElement('div');c.className='cat';c.textContent=m.cat.toUpperCase()+(save.done[m.id]!==undefined?' · ':'');if(save.done[m.id]!==undefined){const s=document.createElement('span');s.className='done';s.textContent='DONE'+(save.done[m.id]?' · best '+fmt(save.done[m.id]):'');c.append(s)}
+  const t=document.createElement('b');t.textContent=m.title;const s=document.createElement('small');s.textContent=m.desc+' Pays $'+m.reward+(m.limit?' · '+fmt(m.limit)+' limit':'')+'.';const b=document.createElement('button');b.textContent=active?.m===m?'In progress':'Start';b.disabled=active?.m===m;b.onclick=()=>{start(m);toggleBoard()};d.append(c,t,s,b);grid.append(d)}boardEl.append(grid)}
+function toggleBoard(){board.open=!board.open;boardEl.hidden=!board.open;if(board.open)renderBoard()}
+addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();if(k==='o')toggleBoard();if(k==='escape'&&board.open)toggleBoard()});
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+// World markers: a yellow beam with a ground ring, or a vertical ring for air checkpoints.
+const beamMat=new R.MeshBasicMaterial({color:0xffd94a,transparent:true,opacity:.28,depthWrite:false,side:R.DoubleSide}),ringMat=new R.MeshBasicMaterial({color:0xffd94a});
+const beam=new R.Mesh(new R.CylinderGeometry(1,1,60,32,1,true),beamMat),gring=new R.Mesh(new R.TorusGeometry(1,.06,8,48),ringMat),aring=new R.Mesh(new R.TorusGeometry(1,.09,10,48),ringMat);gring.rotation.x=Math.PI/2;scene.add(beam,gring,aring);beam.visible=gring.visible=aring.visible=false;
+const vehBlip=new R.Mesh(new R.ConeGeometry(.9,1.8,4),ringMat);vehBlip.rotation.x=Math.PI;scene.add(vehBlip);vehBlip.visible=false;
+// Seashells: twelve collectibles scattered over the districts.
+const shellMat=new R.MeshStandardMaterial({color:0xffc6a8,emissive:0xff9a6a,emissiveIntensity:.35,roughness:.4}),shellGeo=new R.ConeGeometry(.55,.9,7);let ss=7;const sr=()=>(ss=(Math.imul(ss,1664525)+1013904223)>>>0)/4294967296;const shells=[];
+for(let n=0;shells.length<12&&n<400;n++){const i=shells.length%6,x=pads[i][0]+(sr()-.5)*200,z=pads[i][1]+(sr()-.5)*170;const y=surface(x,z);if(y<1.4||blocked(x,z,y,.6))continue;const m=new R.Mesh(shellGeo,shellMat);m.position.set(x,y+1.1,z);m.userData.id=shells.length;scene.add(m);shells.push(m);if(save.shells.includes(m.userData.id))m.visible=false}
+// Mission state.
+let active=null,last=null;if(!save.tutorial)setTimeout(()=>start(tutorial),400);
+function needOk(n){if(!n)return true;if(n==='foot')return !ride;return n.split('|').includes(ride?.kind)}
+function needText(n){return n==='foot'?'Get out of the vehicle (E) and walk':n==='car|utility'?'Get in a car or the dump truck':'Get in a '+({car:'car',utility:'dump truck',boat:'boat (marina at Shoeless Keys)',plane:'plane (VCIA runway)'}[n])}
+function start(m){if(active)finish(false,null);active={m,i:0,t:0,started:false};shout(m.title,'#f5d76e')}
+function finish(ok,msg){const m=active.m;if(ok){save.cash+=m.reward;if(m!==tutorial){const prev=save.done[m.id];const tm=m.limit?Math.round(active.t):0;save.done[m.id]=prev===undefined||!prev||tm&&tm<prev?tm:prev}if(m===tutorial)save.tutorial=true;store();shout((m===tutorial?'Tutorial complete':'Job complete')+' · +$'+m.reward,'#9be7b0')}else if(msg)shout(msg,'#ff8b7a');if(m===tutorial&&!ok)save.tutorial=true,store();active=null;beam.visible=gring.visible=aring.visible=vehBlip.visible=false}
+function nearestVehicle(kind){let best=null,d=Infinity;const p=ride?ride.g.position:player.position;for(const v of vehicles)if(kind.split('|').includes(v.kind)){const q=v.g.position.distanceTo(p);if(q<d){d=q;best=v}}return best}
+let prevT=0;
+function tick(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;const p=ride?ride.g.position:player.position;cash.textContent='$'+save.cash;
+ if(elapsed>bigUntil)big.textContent='';
+ for(const s of shells){if(!s.visible)continue;s.rotation.y+=dt*2;s.position.y+=Math.sin(elapsed*3+s.userData.id)*.004;if(Math.hypot(p.x-s.position.x,p.z-s.position.z)<3.2&&Math.abs(p.y+1-s.position.y)<4){s.visible=false;save.shells.push(s.userData.id);save.cash+=25;store();shout('Seashell '+save.shells.length+'/'+shells.length+' · +$25','#ffc6a8')}}
+ if(!active){obj.innerHTML='';const b=document.createElement('b');b.textContent='Free roam';const s=document.createElement('div');s.textContent='O · Job board ('+Object.keys(save.done).length+'/'+M.length+' done) · J · District tour · Seashells '+save.shells.length+'/'+shells.length;obj.append(b,s);return}
+ const a=active,m=a.m,st=m.steps[a.i];obj.replaceChildren();const head=document.createElement('b');head.textContent=m.cat+' · '+m.title;const tm=document.createElement('span');tm.className='t';obj.append(tm,head);const line=document.createElement('div');obj.append(line);
+ if(!needOk(m.need)){line.textContent=needText(m.need)+' to continue.';const v=m.need&&m.need!=='foot'?nearestVehicle(m.need):null;vehBlip.visible=!!v;if(v){vehBlip.position.set(v.g.position.x,v.g.position.y+6+Math.sin(elapsed*3)*.4,v.g.position.z);line.textContent+=' Nearest: '+Math.round(v.g.position.distanceTo(p))+' m (yellow arrow).';target=v.g.position}else target=null;beam.visible=gring.visible=aring.visible=false;tm.textContent=m.limit?fmt(m.limit-a.t):'';return}
+ vehBlip.visible=false;a.started=true;a.t+=dt;if(m.limit){tm.textContent=fmt(m.limit-a.t);if(a.t>m.limit){finish(false,'Out of time · '+m.title);return}}
+ const dist=Math.hypot(p.x-st.x,p.z-st.z),speed=ride?Math.abs(ride.speed):0;line.textContent=st.label+(st.any?'':' · '+Math.round(dist)+' m')+' ('+(a.i+1)+'/'+m.steps.length+')';
+ if(st.any){beam.visible=gring.visible=aring.visible=false;target=null}else{target=new V(st.x,st.y??p.y,st.z);const air=st.y!==undefined;beam.visible=gring.visible=!air;aring.visible=air;if(air){aring.position.set(st.x,st.y,st.z);aring.scale.setScalar(st.r);const nx=m.steps[a.i+1]||st;aring.lookAt(nx.x,nx.y??st.y,nx.z)}else{const gy=Math.max(surface(st.x,st.z),-1.9);beam.position.set(st.x,gy+30,st.z);beam.scale.set(st.r*.9,1,st.r*.9);gring.position.set(st.x,gy+.25,st.z);gring.scale.setScalar(st.r);beamMat.opacity=.2+.08*Math.sin(elapsed*4)}}
+ let hit=st.any?st.cond():dist<st.r&&(st.y===undefined||Math.abs(p.y-st.y)<st.r*.8);if(hit&&st.stop&&speed>3){line.textContent+=' · Stop!';hit=false}if(hit&&st.land&&p.y>3)hit=false;if(hit&&st.dump&&!raised){line.textContent+=' · Press G';hit=false}if(hit&&st.cond&&!st.any)hit=st.cond();
+ if(hit){a.i++;if(a.i>=m.steps.length)finish(true);else if(!m.race)shout(st.label.split(' ')[0]==='Pick'?'Passenger aboard':'✓','#f5d76e')}}
+let target=null;const X=x=>105+x*.143,Z=z=>72+z*.126;
+function drawBlips(){const p=ride?ride.g.position:player.position;if(target){map.strokeStyle='#ffd94a';map.lineWidth=2;map.setLineDash([4,3]);map.beginPath();map.moveTo(X(p.x),Z(p.z));map.lineTo(X(target.x),Z(target.z));map.stroke();map.setLineDash([]);map.fillStyle='#ffd94a';map.beginPath();map.arc(X(target.x),Z(target.z),4,0,7);map.fill()}
+ map.fillStyle='#ffc6a8';for(const s of shells)if(s.visible)map.fillRect(X(s.position.x)-1,Z(s.position.z)-1,2,2)}
+const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene){tick();drawBlips()}base(s,c)};
+// The help panel lists the new keys.
+$('help').append(document.createElement('br'),'O · Job board · J · District tour');
+window.missions={list:M.map(m=>m.id),get active(){return active&&{id:active.m.id,step:active.i,steps:active.m.steps.length,t:Math.round(active.t)}},save,steps:id=>(M.find(m=>m.id===id)||tutorial).steps,start:id=>start(M.find(m=>m.id===id)||tutorial)};
+})();
+</script>
 </body></html>
