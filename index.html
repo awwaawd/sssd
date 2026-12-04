@@ -741,8 +741,8 @@ function buildSignals(){const g=new R.Group(),pole=new R.Mesh(new R.CylinderGeom
  poles.castShadow=true;scene.add(poles,lamps);return lamps}
 const lampOn={red:[0xff2a1a,0x1a0d0b,0x0b140d],amber:[0x1a0d0b,0xffb21a,0x0b140d],green:[0x1a0d0b,0x1a140b,0x2bff6a]},tmpC=new R.Color();let lampMesh=null;
 // Quadratic curve through a junction from the incoming lane to the outgoing lane.
-function laneAt(from,to,s){const A=pads[from],B=pads[to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L;return {L,dx,dz,x:A[0]+dx*s-dz*LANE,z:A[1]+dz*s+dx*LANE}}
-function startTurn(c){const nf=c.to,next=neighbours(nf).filter(n=>n!==c.from),to=next.length?next[Math.floor(lr()*next.length)]:c.from,a=laneAt(c.from,nf,c.s),e=laneAt(nf,to,TURN),B=pads[nf];
+function laneAt(from,to,s,LN=LANE){const A=pads[from],B=pads[to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L;return {L,dx,dz,x:A[0]+dx*s-dz*LN,z:A[1]+dz*s+dx*LN}}
+function startTurn(c){const nf=c.to,next=neighbours(nf).filter(n=>n!==c.from),to=next.length?next[Math.floor(lr()*next.length)]:c.from,a=laneAt(c.from,nf,c.s,LANE+(c.off||0)),e=laneAt(nf,to,TURN),B=pads[nf];c.off=c.offT=0;c.blockT=0;
  const p1=[B[0]+(-a.dz-e.dz)*LANE*.5,B[1]+(a.dx+e.dx)*LANE*.5],pts=[[a.x,a.z],p1,[e.x,e.z]];let len=0,px=a.x,pz=a.z;for(let i=1;i<=8;i++){const [x,z]=bez(pts,i/8);len+=Math.hypot(x-px,z-pz);px=x;pz=z}
  c.turn={pts,len,t:0,from:nf,to}}
 const bez=(p,t)=>{const u=1-t;return [u*u*p[0][0]+2*u*t*p[1][0]+t*t*p[2][0],u*u*p[0][1]+2*u*t*p[1][1]+t*t*p[2][1]]};
@@ -776,16 +776,23 @@ const fwd=new V(),rel=new V(),ofw=new V();
 function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if(!dt)return;const me=ride?ride.g.position:player.position,inCar=ride&&ride.kind!=='plane'&&ride.kind!=='boat';
  for(const c of traffic){const pos=c.mesh.position;fwd.set(Math.sin(c.mesh.rotation.y),0,Math.cos(c.mesh.rotation.y));
   // Brake for the player and for cars ahead heading the same way; cars crossing a junction don't block each other.
-  let clear=true;for(const t of [null,...traffic]){if(t===c)continue;const o=t?t.mesh.position:me;rel.subVectors(o,pos);rel.y=0;const ahead=rel.dot(fwd),side=Math.abs(rel.x*fwd.z-rel.z*fwd.x);if(!(ahead>0&&ahead<11&&side<3.2))continue;if(t){ofw.set(Math.sin(t.mesh.rotation.y),0,Math.cos(t.mesh.rotation.y));if(ofw.dot(fwd)<.5)continue}clear=false;break}
+  let clear=true,blocker;for(const t of [null,...traffic]){if(t===c)continue;const o=t?t.mesh.position:me;rel.subVectors(o,pos);rel.y=0;const ahead=rel.dot(fwd),side=Math.abs(rel.x*fwd.z-rel.z*fwd.x);if(!(ahead>0&&ahead<11&&side<3.2))continue;if(t){ofw.set(Math.sin(t.mesh.rotation.y),0,Math.cos(t.mesh.rotation.y));if(ofw.dot(fwd)<.5)continue}clear=false;blocker=t;break}
+  // A car held up by the player for 3 s pulls into the other lane to pass, then moves back once clear.
+  c.off=c.off||0;c.offT=c.offT||0;if(!c.turn){if(blocker===null&&c.speed<.5){c.blockT=(c.blockT||0)+dt;if(c.blockT>3&&!c.offT){c.offT=-7.6;if(Math.hypot(me.x-pos.x,me.z-pos.z)<25)toastMsg('Honk! A driver pulls around you')}}else c.blockT=0;
+   if(c.offT){rel.subVectors(me,pos);if(rel.dot(fwd)<-7||rel.length()>40)c.offT=0}}
+  c.off+=(c.offT-c.off)*Math.min(1,dt*1.5);
   let target=clear?c.max:0;
   if(!c.turn){const L=laneAt(c.from,c.to,0).L,gap=L-STOP-c.s;if(gap>-1&&gap<40){c.light=lightAt(c.to,c.from);if(c.light==='red'||c.light==='amber'&&gap>6)target=Math.min(target,Math.max(0,gap-1)*.7)}}
   c.speed+=(target-c.speed)*Math.min(1,dt*(target>c.speed?1.2:5));const ds=c.speed*dt;
   let x,z,yaw;
   if(c.turn){const T=c.turn;T.t+=ds/T.len;if(T.t>=1){c.from=T.from;c.to=T.to;c.s=TURN;c.turn=null}else{[x,z]=bez(T.pts,T.t);const [x2,z2]=bez(T.pts,Math.min(1,T.t+.02));yaw=Math.atan2(x2-x,z2-z)}}
-  if(!c.turn&&x===undefined){c.s+=ds;const l=laneAt(c.from,c.to,c.s);if(c.s>=l.L-TURN){startTurn(c);[x,z]=bez(c.turn.pts,0)}else{x=l.x;z=l.z}yaw=Math.atan2(l.dx,l.dz)}
+  if(!c.turn&&x===undefined){c.s+=ds;const l=laneAt(c.from,c.to,c.s,LANE+c.off);if(c.s>=l.L-TURN){startTurn(c);[x,z]=bez(c.turn.pts,0)}else{x=l.x;z=l.z}yaw=Math.atan2(l.dx,l.dz)+(c.turn?0:Math.max(-.35,Math.min(.35,(c.off-c.offT)*.08)))}
   pos.set(x,surface(x,z),z);let d=yaw-c.mesh.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));c.mesh.rotation.y+=d*Math.min(1,dt*8);
   // Bumping a car with the player's vehicle knocks it back and draws police attention.
   if(inCar&&Math.hypot(me.x-x,me.z-z)<3.4){if(Math.abs(ride.speed)>6)raise('crashed into traffic');ride.speed*=-.3;const k=1/(Math.hypot(me.x-x,me.z-z)||1);me.x+=(me.x-x)*k*.6;me.z+=(me.z-z)*k*.6}}
+ // Running a red light in a car adds a star: crossing a stop line toward a red signal at more than about 9 mph.
+ if(inCar&&Math.abs(ride.speed)>4){const sg=Math.sign(ride.speed),hx=Math.sin(ride.a)*sg,hz=Math.cos(ride.a)*sg;signals.forEach(q=>{const A=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L,rx=B[0]-me.x,rz=B[1]-me.z,along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx);
+  const on=lat<9&&along>0&&along<L&&hx*dx+hz*dz>.5;if(on&&q.prev>STOP&&along<=STOP&&lightAt(q.to,q.from)==='red'){heat.lastHit=-9;raise('ran a red light')}q.prev=on?along:undefined})}else signals.forEach(q=>q.prev=undefined);
  if(lampMesh){signals.forEach((q,k)=>{const st=lightAt(q.to,q.from);for(let n=0;n<3;n++)lampMesh.setColorAt(k*3+n,tmpC.setHex(lampOn[st][n]))});lampMesh.instanceColor.needsUpdate=true}
  for(const p of peds){const m=p.mesh,pos=m.position;
   if(p.down>0){p.down-=dt;if(p.down<=0){const [x,z]=freeSpot(p.pad);pos.set(x,surface(x,z),z);m.rotation.set(0,0,0);p.tx=x;p.tz=z}continue}
@@ -800,6 +807,87 @@ function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if
  window.ambient={traffic:traffic.length,peds:peds.length,moving:traffic.filter(c=>c.speed>1).length,turning:traffic.filter(c=>c.turn).length,waiting:traffic.filter(c=>c.speed<.5&&c.light&&c.light!=='green').length,down:peds.filter(p=>p.down>0).length,heat:heat.level,cop:cop.visible&&[Math.round(cop.position.x),Math.round(cop.position.z),Math.round(cop.userData.speed)],fines:heat.fines,first:traffic[0]&&[Math.round(traffic[0].mesh.position.x),Math.round(traffic[0].mesh.position.z)]}}
 window.ambientParts={traffic,peds,signals,heat,step:()=>step(),get cop(){return cop},raise:w=>{heat.lastHit=-9;raise(w)},lightAt};
 const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene){if(!built&&window.renderStats)build();if(built)step()}base(s,c)};
+})();
+</script>
+<script>
+// Boat and dump-truck models: a lofted V-hull with deck, console and outboard replaces the box boats, and a cab
+// with hood, grille, glass and spinning wheels replaces the box truck. The truck's dump bed (G) is kept and detailed.
+(()=>{
+const R=THREE;
+// Merge meshes that share a material into one mesh per material (positions relative to their group).
+function mergeByMaterial(group){group.updateMatrixWorld(true);const by=new Map();for(const o of group.children){if(!o.isMesh)continue;if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(o)}
+ const out=[];for(const [m,list] of by){let nv=0,ni=0;const geos=list.map(o=>{const g=o.geometry.index?o.geometry:o.geometry.toNonIndexed();return g});geos.forEach(g=>{nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count});
+  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=m.vertexColors?new Float32Array(nv*3):null,idx=new Uint32Array(ni),nm=new R.Matrix3(),v=new V();let ov=0,oi=0;
+  list.forEach((o,k)=>{const g=geos[k],P=g.attributes.position,N=g.attributes.normal,C=g.attributes.color,M=o.matrix;nm.getNormalMatrix(M);const flip=M.determinant()<0;
+   for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(M);pos.set([v.x,v.y,v.z],(ov+i)*3);v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();nor.set([v.x,v.y,v.z],(ov+i)*3);if(col)col.set(C?[C.getX(i),C.getY(i),C.getZ(i)]:[1,1,1],(ov+i)*3)}
+   const I=g.index,cnt=I?I.count:P.count;for(let i=0;i<cnt;i+=3){const a=I?I.getX(i):i,b=I?I.getX(i+1):i+1,d=I?I.getX(i+2):i+2;idx[oi++]=ov+a;idx[oi++]=ov+(flip?d:b);idx[oi++]=ov+(flip?b:d)}ov+=P.count});
+  const geo=new R.BufferGeometry();geo.setAttribute('position',new R.BufferAttribute(pos,3));geo.setAttribute('normal',new R.BufferAttribute(nor,3));if(col)geo.setAttribute('color',new R.BufferAttribute(col,3));geo.setIndex(new R.BufferAttribute(idx,1));geo.computeBoundingSphere();
+  const mesh=new R.Mesh(geo,m);mesh.castShadow=!m.transparent;mesh.receiveShadow=true;out.push(mesh)}return out}
+const add=(grp,geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new R.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);grp.add(o);return o};
+const B=new R.BoxGeometry(1,1,1),C=new R.CylinderGeometry(1,1,1,18);
+const chrome=new R.MeshStandardMaterial({color:0xc9ced2,roughness:.22,metalness:.9}),dark=new R.MeshStandardMaterial({color:0x22272c,roughness:.6}),glass=new R.MeshPhysicalMaterial({color:0x1d3442,roughness:.05,metalness:.3,clearcoat:1}),
+ tyre=new R.MeshStandardMaterial({color:0x1b1d21,roughness:.92}),rim=new R.MeshStandardMaterial({color:0xb8bcc0,roughness:.3,metalness:.8});
+
+// --- Boats ---------------------------------------------------------------------------------------------------
+// Hull stations run stern (t=0, z=-3) to bow (t=1, z=3.4). Each band is its own strip so colour edges stay crisp.
+function hull(paint){const N=18,bands=[[0,1,paint],[1,2,0xf3f1ea],[2,3,0x7a2a22],[3,4,0x7a2a22],[4,5,0xf3f1ea],[5,6,paint]],pos=[],col=[],idx=[],c=new R.Color();
+ const ring=t=>{const w=1.5*Math.min(1,Math.sqrt(Math.max(.002,(1-t)/.45))),sh=1.3+.38*Math.max(0,(t-.5)/.5)**2,kd=-.28+.95*Math.max(0,(t-.68)/.32)**2,cy=Math.max(kd+.12,.32);
+  return {z:-3+t*6.4,p:[[-w,sh],[-.97*w,.86],[-.9*w,cy],[0,kd],[.9*w,cy],[.97*w,.86],[w,sh]]}};
+ const rings=[];for(let i=0;i<=N;i++)rings.push(ring(i/N));
+ const strip=(a,b,hex)=>{c.setHex(hex);const base=pos.length/3;for(const r of rings)for(const j of [a,b]){pos.push(r.p[j][0],r.p[j][1],r.z);col.push(c.r,c.g,c.b)}for(let i=0;i<N;i++){const q=base+i*2;idx.push(q,q+1,q+2,q+1,q+3,q+2)}};
+ for(const [a,b,hex] of bands)strip(a,b,hex);
+ // Transom at the stern.
+ c.setHex(paint);const t0=pos.length/3;pos.push(0,.7,-3);col.push(c.r,c.g,c.b);for(const [x,y] of rings[0].p){pos.push(x,y,-3);col.push(c.r,c.g,c.b)}for(let j=0;j<6;j++)idx.push(t0,t0+1+j,t0+2+j);
+ const g=new R.BufferGeometry();g.setAttribute('position',new R.Float32BufferAttribute(pos,3));g.setAttribute('color',new R.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+ // Deck: a flat cap between the two sheer lines, inset slightly.
+ const s=new R.Shape();rings.forEach((r,i)=>i?s.lineTo(r.p[6][0]*.94,r.z):s.moveTo(r.p[6][0]*.94,r.z));for(let i=N;i>=0;i--)s.lineTo(rings[i].p[0][0]*.94,rings[i].z);
+ const deck=new R.ShapeGeometry(s,4).rotateX(Math.PI/2);const dp=deck.attributes.position;for(let i=0;i<dp.count;i++){const z=dp.getZ(i),t=(z+3)/6.4;dp.setY(i,1.28+.38*Math.max(0,(t-.5)/.5)**2)}deck.computeVertexNormals();
+ return {g,deck,rings}}
+const hullMat=new R.MeshPhysicalMaterial({vertexColors:true,roughness:.32,clearcoat:.7,clearcoatRoughness:.08,side:R.DoubleSide}),deckMat=new R.MeshStandardMaterial({color:0xe9e4d3,roughness:.7,side:R.DoubleSide}),
+ cushion=new R.MeshStandardMaterial({color:0x2d4a63,roughness:.8}),white=new R.MeshStandardMaterial({color:0xf2f0e8,roughness:.45}),
+ port=new R.MeshBasicMaterial({color:0xff3326,toneMapped:false}),star=new R.MeshBasicMaterial({color:0x33ff77,toneMapped:false});
+const boatRigs=[];
+for(const v of vehicles){if(v.kind!=='boat')continue;const g=v.g,paint=g.children[0].material.color.getHex();for(const o of g.children)o.visible=false;
+ const {g:hg,deck,rings}=hull(paint==0xe6e5d6?0x24557a:paint),tmp=new R.Group();
+ add(tmp,hg,hullMat,0,0,0);add(tmp,deck,deckMat,0,0,0);
+ // Centre console with a raked windscreen, helm seat, rear bench and an outboard motor.
+ add(tmp,B,white,0,1.75,.45,1.15,.95,.95);add(tmp,B,dark,0,2.21,.62,.9,.04,.5);add(tmp,B,glass,0,2.48,.95,1.2,.56,.05,-.32);
+ add(tmp,C,chrome,0,2.36,.18,.18,.05,.18,0,0,0);add(tmp,B,cushion,0,1.62,-.55,1.0,.32,.62);add(tmp,B,cushion,0,1.98,-.86,1.0,.52,.14);
+ add(tmp,B,cushion,0,1.55,-2.35,2.4,.28,.7);add(tmp,B,cushion,0,1.86,-2.66,2.4,.42,.14);
+ add(tmp,B,dark,0,1.7,-3.3,.62,.82,.58);add(tmp,B,white,0,2.06,-3.3,.64,.1,.6);add(tmp,B,dark,0,.6,-3.42,.18,1.3,.18);add(tmp,B,dark,0,-.04,-3.42,.5,.12,.32);
+ // Stainless bow rails on posts, and port/starboard nav lights.
+ for(const sd of [-1,1]){const pts=[];for(let i=7;i<=17;i++){const r=rings[i];pts.push(new V(r.p[sd<0?0:6][0]*.9,r.p[0][1]+.42,r.z))}pts.push(new V(0,rings[18].p[0][1]+.42,3.32));
+  add(tmp,new R.TubeGeometry(new R.CatmullRomCurve3(pts),24,.035,6),chrome,0,0,0);for(let i=0;i<pts.length-1;i+=3)add(tmp,C,chrome,pts[i].x,pts[i].y-.21,pts[i].z,.03,.42,.03);
+  const r=rings[13];add(tmp,B,sd<0?port:star,r.p[sd<0?0:6][0]*1.005,r.p[0][1]-.08,r.z,.04,.08,.22)}
+ for(const m of mergeByMaterial(tmp))g.add(m);boatRigs.push(v)}
+
+// --- Dump truck -----------------------------------------------------------------------------------------------
+const truck=vehicles.find(v=>v.kind==='utility');
+if(truck){const g=truck.g,bed=g.children.find(o=>o.isGroup&&o.children.some(c=>c.isMesh)),paintHex=g.children[0].material.color.getHex();for(const o of g.children)if(o!==bed)o.visible=false;
+ const paint=new R.MeshPhysicalMaterial({color:paintHex,roughness:.38,clearcoat:.6,clearcoatRoughness:.1}),head=new R.MeshStandardMaterial({color:0xfff6de,emissive:0xfff0cc,emissiveIntensity:.25}),tail=new R.MeshStandardMaterial({color:0x8c1010,emissive:0xff2414,emissiveIntensity:.2}),
+  amber=new R.MeshBasicMaterial({color:0xffa31a,toneMapped:false}),W=3.0;
+ // Cab side profile (length along z, height along y), extruded across the cab width.
+ const s=new R.Shape();s.moveTo(.72,.92);s.lineTo(.72,2.95);s.lineTo(1.9,2.95);s.quadraticCurveTo(2.0,2.94,2.03,2.84);s.lineTo(2.18,2.02);s.lineTo(2.68,1.9);s.quadraticCurveTo(2.82,1.86,2.82,1.7);s.lineTo(2.82,1.0);s.lineTo(2.7,.92);s.closePath();
+ const cab=new R.ExtrudeGeometry(s,{depth:W-.16,bevelEnabled:true,bevelThickness:.08,bevelSize:.06,bevelSegments:2,curveSegments:8}).translate(0,0,-(W-.16)/2).rotateY(-Math.PI/2);
+ const tmp=new R.Group();add(tmp,cab,paint,0,0,0);
+ for(const x of [-.72,.72])add(tmp,B,dark,x,.78,-.1,.26,.32,5.3);add(tmp,B,dark,0,1.05,-1.2,2.0,.22,2.6);
+ add(tmp,B,glass,0,2.5,2.12,W-.3,.84,.05,-.18);for(const sd of [-1,1]){add(tmp,B,glass,sd*(W/2+.02),2.42,1.32,.04,.72,1.0);add(tmp,B,dark,sd*(W/2+.02),1.7,1.32,.03,.03,1.1)}
+ add(tmp,B,dark,0,1.38,2.86,1.9,.62,.06);for(let i=0;i<5;i++)add(tmp,B,chrome,0,1.14+i*.12,2.9,1.86,.03,.03);add(tmp,B,chrome,0,.95,2.93,W+.1,.3,.24);
+ for(const sd of [-1,1]){add(tmp,B,head,sd*1.18,1.42,2.86,.42,.26,.06);add(tmp,B,tail,sd*1.55,1.0,-2.66,.18,.3,.06);
+  add(tmp,B,dark,sd*(W/2+.38),2.35,1.98,.06,.5,.3);add(tmp,B,dark,sd*(W/2+.18),2.35,1.98,.4,.04,.04);
+  add(tmp,B,dark,sd*1.42,1.32,1.64,.62,.1,1.55);add(tmp,B,dark,sd*1.55,1.32,-1.67,.6,.1,1.5)}
+ add(tmp,C,chrome,1.32,2.55,.62,.09,2.5,.09);add(tmp,C,dark,1.32,3.84,.62,.11,.1,.11);
+ add(tmp,C,chrome,-1.25,.95,.95,.3,1.0,.3,Math.PI/2);add(tmp,B,amber,0,3.04,1.3,.5,.14,.22);
+ for(const m of mergeByMaterial(tmp))g.add(m);
+ const wheels=[];const tg=new R.CylinderGeometry(.61,.61,.5,22).rotateZ(Math.PI/2),rg=new R.CylinderGeometry(.36,.36,.52,8).rotateZ(Math.PI/2),hg=new R.CylinderGeometry(.12,.12,.56,10).rotateZ(Math.PI/2);
+ for(const z of [1.64,-1.67])for(const sd of [-1,1]){const w=new R.Group();w.position.set(sd*1.24,.62,z);g.add(w);for(const [geo,m] of [[tg,tyre],[rg,rim],[hg,dark]]){const o=new R.Mesh(geo,m);o.castShadow=true;w.add(o)}wheels.push(w)}
+ // Dump bed: headboard with a cab guard, side ribs and a hinge beam.
+ if(bed){const bm=bed.children[0].material,ribMat=new R.MeshStandardMaterial({color:new R.Color(bm.color).multiplyScalar(.8),roughness:.6}),bt=new R.Group();
+  add(bt,B,bm,0,.72,3.0,3.75,1.45,.16);add(bt,B,bm,0,1.42,3.35,3.75,.1,.8);for(const sd of [-1,1])for(const z of [.3,1.1,1.9,2.7])add(bt,B,ribMat,sd*1.9,.53,z,.08,1.07,.12);add(bt,C,dark,0,-.14,0,.14,3.7,.14,0,0,Math.PI/2);
+  for(const m of mergeByMaterial(bt))bed.add(m)}
+ let prevT=0;const base=renderer.render.bind(renderer);renderer.render=(sc,c)=>{if(sc===scene){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;for(const w of wheels)w.rotation.x+=truck.speed*dt/.61;
+  const on=ride===truck,night=light===2?1:light===1?.4:0;head.emissiveIntensity=on?.4+night*2.4:.25;tail.emissiveIntensity=on&&keys.has(' ')?2.4:on?.3+night:.2;amber.color.setHex(on&&Math.sin(elapsed*9)>0?0xffa31a:0x5a3a10)}base(sc,c)}}
+window.vehicleModels={boats:boatRigs.length,truck:!!truck};
 })();
 </script>
 </body></html>

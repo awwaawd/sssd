@@ -72,7 +72,8 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
 ## Traffic, lights, pedestrians and police (added 2026-12-04)
 
 - **Traffic:** 10 cars drive the roads between districts in the right-hand lane. At each district centre they follow a curve onto a new road instead of turning on the spot. They brake for the player and for cars ahead going the same way. Driving into one knocks your car back.
-- **Traffic lights:** each of the 16 roads into a district centre has a signal 22 m before the junction. Roads at each junction take turns: 14 s green, then 2 s amber. Traffic stops at the line on red, and on amber unless it's already too close to stop. The lights are a visual cue only and don't apply to the player.
+- **Traffic lights:** each of the 16 roads into a district centre has a signal 22 m before the junction. Roads at each junction take turns: 14 s green, then 2 s amber. Traffic stops at the line on red, and on amber unless it's already too close to stop. Running a red in a car (crossing the stop line toward a red signal above about 9 mph) adds a wanted star.
+- **Passing:** a traffic car held up by the player for 3 s honks, pulls into the other lane to pass, then moves back. Oncoming traffic doesn't yield to a car that's passing, so the two can overlap.
 - **Pedestrians:** 16 people walk between random spots in the six districts, pausing now and then. They jump aside when you drive at them above walking speed. If you hit one above about 27 mph, they fall over and get back up somewhere else 5 s later.
 - **Wanted level:** crashing into traffic above about 13 mph, or knocking someone down, adds a star (up to 3). The stars and police messages appear under the district banner.
   - **The chase:** a police car with a flashing light bar spawns about 100 m away and chases you. Its top speed rises with each star: 54, 59 and 65 mph. Your car tops out near 57 mph.
@@ -84,5 +85,6 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
   - A traffic car stopped 1.35 m before the line on red, then curved onto the next road, moving at most 1 m per 0.05 s step.
   - Over 200 simulated seconds, traffic made 54 turns and no car was stuck for more than 13 s, so there was no gridlock. A traffic car does wait as long as the player stands in its lane.
   - Hitting a pedestrian at speed 20 knocked them down and added a star. A crash into traffic also added a star.
+  - A traffic car stuck behind the player on foot waited 3 s, pulled out, passed 6.5 m away and was back in its lane after 6.9 s. Crossing a stop line on red added a star right at the line, and crossing on amber didn't.
   - The police car spawned 108 m away and closed to 30 m in 4 s. Parking next to it busted the player and fined $50. Holding the player 400 m away lost the police after 12 s.
 - **Not tested with real keys:** all of the above, because of the frame rate here.
