@@ -116,6 +116,12 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Coastal flight (third session) | Passed, $500: took off, flew all seven rings, landed on the VCIA runway and stopped. The player was placed next to the plane before the job; every input after that was real |
 | Cloud base (third session) | First try failed (out of time): the plane ran along the ground into the invisible map edge at x = −1100 and was held there at 7 mph, too slow to climb (bug 6). After the fix: passed, $220 (climbed past 350 ft, landed and stopped) |
 | Keys harbour run (third session) | Buoys 1–6 reached with real keys from the marina in under 30 s. Buoy 7 sits east of Shoeless Keys while buoy 6 is west of it, so the boat has to go back round the north side; the straight line, which the minimap line also shows, runs over the island. The test driver only steers straight at markers, so it beached there |
+| Keys harbour run (fourth session, new route) | Passed, $300: all seven buoys and back to the marina in under 40 s, with no beaching |
+| Taxi Emerald Springs → VCIA (fourth session) | Passed, $210 |
+| Courier: Inland supplies (fourth session) | Parcel 1 delivered; the 4-minute test cap ran out on the way to parcel 2 |
+| Race: Zoo Run (fourth session) | Out of time at the last checkpoint. The driver stopped at every red light (about 20 s in total), and the limit assumed no stops. Race limits are now looser (route length ÷ 30 m/s + 20 s, was ÷ 36 + 12) |
+| J district tour (fourth session) | Several stops reached by car; the 4-minute cap ended the run part-way round |
+| Most wanted (fourth session) | Reached three stars with real crashes, lost one, then picked it up again by hitting traffic while fleeing; the cap ended the run. The test driver drives recklessly while fleeing |
 
 Bugs found and fixed:
 
@@ -124,17 +130,19 @@ Bugs found and fixed:
 - **Cars stuck to walls with a phantom speed.** Driving into a building held the car against it, with the speedometer showing about 21 mph while the car stood still. A car that is pressed against something now bounces back.
 - **Cars stopped dead at road edges (bug 5).** In the base build, a car whose next step would leave solid ground (a road edge over water, a shoreline) simply doesn't move, and holding W keeps a phantom speed. Cars, the truck and boats that are pressed against a wall or an edge now try the move at up to ±60° from their heading and slide along the first clear direction, turning slightly to follow it; if nothing is clear they bounce back. With W held at 25° into the water edge of the Vice Beach–Emerald Springs road, the car slid along the edge from 341 m to 684 m at full speed instead of stopping.
 - **Vehicles soft-locked at the map edge (bug 6).** The world ends at ±1100 with an invisible wall and no message. A vehicle that reaches it stays held against it at a crawl, and the plane can't climb below about 25 mph. A vehicle within 10 m of the edge and heading outward is now turned back towards the island, with the note "Edge of the map · turning back". With the plane parked at the west edge facing out and only W held, it turned round, took off and climbed to 115 when R was added.
+- **Boat route crossed land.** In the Keys harbour run, buoy 7 sat on the far side of Shoeless Keys from buoy 6, and the buoy 5 → 6 leg also clipped land. The buoys are now placed so every leg is open water, and the run ends "Back to the marina" round the north side.
+- **Tutorial marker on the far side of the map.** Step 2 always pointed at the road out of Vice Beach, even after you got into the Grassrivers car (475 m or more away). It now points at the road out of whichever district your car is in (75 m away in the Grassrivers check).
+- **No hint when the job's vehicle is far away.** When the boat or plane a job needs is more than 250 m away and you're not in a car, the objective now adds "Tip: take a car most of the way, then walk."
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
-Not covered by real-key runs in the time available: the last buoy of the boat run (needs a route around the island), the rest of sightseeing, the J tour, Most wanted, the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
+Not covered by real-key runs in the time available: the rest of sightseeing, the full J tour and Most wanted (both started, not finished), the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
 
-- Keys harbour run: buoy 7 is behind the island from buoy 6, and the minimap line points straight over land. Moving buoy 7 to the north side, or adding a buoy on the way back, would make the route readable.
+- At busy district centres, traffic cars bump the player's car back each time they touch, which can hold you up for a few seconds.
 
-- The tutorial's "drive to the yellow marker" step uses a fixed marker at Vice Beach. A player who gets into a different car, such as the one at Grassrivers, is sent 475 m or more across the map for step 2.
 
-- When a job needs a boat or the plane and you are far away, the only hint is the distance. Walking or swimming 600–900 m there takes minutes. A note such as "drive a car closer first" would help.
+
 
 - Traffic and the player can wait on each other at a district centre for a few seconds until the traffic car pulls round.
 - The wanted level can rise during ordinary jobs from small bumps with traffic, and a bust doesn't affect the job you're on.
