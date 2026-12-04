@@ -30,7 +30,8 @@ No outside reference images were used. Each round was scored against this checkl
 | 0 (original build) | none | 1 ✅ (no boot errors); 1,700 draw calls, no shadows, flat clear-colour sky |
 | 1 | Batching, shadows, sky, world-wide environment lighting, car paint | Shadows and 141 draw calls ✅. The red car washed out to pink ❌. World-wide environment lighting halved the frame rate in software WebGL (0.58 → 0.31 fps at 960×600) |
 | 2 | Environment map only on cars; matte clearcoat, no metalness | Car colour fixed ✅. Sunset too dark ⚠️ |
-| 3 | Brighter sunset ambient | Little visible change: roads at sunset are still very dark ⚠️. Checklist: 1, 3, 4, 6, 7 and 8 ✅. 2 and 5 are built but not confirmed: the captured camera angles look down at the ground, so the sky and water reflections are barely in frame, and night was not captured |
+| 3 | Brighter sunset ambient | Little visible change: roads at sunset still very dark ⚠️. Sky and water barely in frame from the high camera, and night not captured |
+| 4 | Sunset sun raised (elevation 0.2 → 0.34), stronger fill light and exposure; eye-level and night captures | Sunset roads read as dark grey asphalt, not black ✅. Eye-level shots show the sky gradient, the sea reflecting it, and stars and lamp light pools at night ✅. All 8 items met. Draw calls: about 140 by day, about 290 at night |
 
 ## Caveats
 

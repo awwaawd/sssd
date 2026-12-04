@@ -487,7 +487,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=R.PCFSoftShadowMap;
 // Day, sunset and night palettes, indexed by the existing `light` state (T key).
 const looks=[
  {top:0x3a7fc4,hor:0xc4e1ee,gnd:0x9cc4cf,sun:new V(-.47,.84,.27),sunCol:0xfff0d2,glow:1,hemi:1.05,sunI:2.9,env:.75,fog:0xb3d5e4,exp:1.08},
- {top:0x3d4f8c,hor:0xf3a777,gnd:0xb98974,sun:new V(-.86,.2,.47),sunCol:0xffa25e,glow:1.6,hemi:1.05,sunI:2.2,env:.6,fog:0xd8a183,exp:1.05},
+ {top:0x3d4f8c,hor:0xf3a777,gnd:0xb98974,sun:new V(-.84,.34,.46),sunCol:0xffa25e,glow:1.6,hemi:1.4,sunI:2.4,env:.6,fog:0xd8a183,exp:1.12},
  {top:0x050b1f,hor:0x1d2b4f,gnd:0x121a30,sun:new V(.4,.6,-.69),sunCol:0x9fb6ff,glow:.35,hemi:.5,sunI:.3,env:.35,fog:0x1f2b4a,exp:1.2}];
 for(const l of looks)l.sun.normalize();
 const skyU={top:{value:lin(0)},hor:{value:lin(0)},gnd:{value:lin(0)},sunDir:{value:new V()},sunCol:{value:lin(0)},glow:{value:1},stars:{value:0}};
