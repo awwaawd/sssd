@@ -820,7 +820,10 @@ function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if
   if(!c.turn&&x===undefined){c.s+=ds;const l=laneAt(c.from,c.to,c.s,LANE+c.off);if(c.s>=l.L-TURN){startTurn(c);[x,z]=bez(c.turn.pts,0)}else{x=l.x;z=l.z}yaw=Math.atan2(l.dx,l.dz)+(c.turn?0:Math.max(-.35,Math.min(.35,(c.off-c.offT)*.08)))}
   pos.set(x,surface(x,z),z);let d=yaw-c.mesh.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));c.mesh.rotation.y+=d*Math.min(1,dt*8);
   // Bumping a car with the player's vehicle knocks it back and draws police attention.
-  if(inCar&&Math.hypot(me.x-x,me.z-z)<3.4){if(Math.abs(ride.speed)>6)raise('crashed into traffic');ride.speed*=-.3;const k=1/(Math.hypot(me.x-x,me.z-z)||1);me.x+=(me.x-x)*k*.6;me.z+=(me.z-z)*k*.6}}
+  if(inCar&&Math.hypot(me.x-x,me.z-z)<3.4){
+   // Only the player's fault if the traffic car is ahead in the direction the player is moving; a car turning into you or
+   // hitting you from behind just pushes the two apart.
+   const sg=Math.sign(ride.speed)||1,ahead=((x-me.x)*Math.sin(ride.a)+(z-me.z)*Math.cos(ride.a))*sg>Math.hypot(me.x-x,me.z-z)*.5;if(ahead){if(Math.abs(ride.speed)>6)raise('crashed into traffic');ride.speed*=-.3}const k=1/(Math.hypot(me.x-x,me.z-z)||1);me.x+=(me.x-x)*k*.6;me.z+=(me.z-z)*k*.6}}
  // Running a red light in a car adds a star: crossing a stop line toward a red signal at more than about 9 mph.
  if(inCar&&Math.abs(ride.speed)>4){const sg=Math.sign(ride.speed),hx=Math.sin(ride.a)*sg,hz=Math.cos(ride.a)*sg;signals.forEach(q=>{const A=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L,rx=B[0]-me.x,rz=B[1]-me.z,along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx);
   const on=lat<9&&along>0&&along<L&&hx*dx+hz*dz>.5;if(on&&q.prev>STOP&&along<=STOP&&lightAt(q.to,q.from)==='red'){heat.lastHit=-9;raise('ran a red light')}q.prev=on?along:undefined})}else signals.forEach(q=>q.prev=undefined);
