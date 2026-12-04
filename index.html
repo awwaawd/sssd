@@ -514,6 +514,47 @@ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera
 const reflective=[];for(const v of vehicles){if(v.kind!=='car'&&v.kind!=='utility')continue;const body=v.g.children[0].material,paint=new R.MeshPhysicalMaterial({color:body.color,roughness:.42,metalness:0,clearcoat:.7,clearcoatRoughness:.12});
  const glass=new R.MeshPhysicalMaterial({color:0x1d3442,roughness:.04,metalness:.25,clearcoat:1,clearcoatRoughness:.02}),tyre=new R.MeshStandardMaterial({color:0x1b1d21,roughness:.92});
  reflective.push(paint,glass);v.g.traverse(o=>{if(!o.isMesh)return;const h=o.material.color?.getHex();if(o.material===body)o.material=paint;else if(h===0x3c6275||h===0x2c3538)o.material=glass;else if(h===0x24262c)o.material=tyre;})}
+// Car models: a bevelled, extruded side profile with wheel arches replaces the box body of each car.
+// Parts are merged per material, and the wheels stay separate so they can spin and steer.
+const carRigs=[],carW=2.3,wheelR=.48,axles=[1.64,-1.67];
+const tyreGeo=new R.CylinderGeometry(wheelR,wheelR,.34,22).rotateZ(Math.PI/2),rimGeo=new R.CylinderGeometry(.3,.3,.36,5).rotateZ(Math.PI/2),hubGeo=new R.CylinderGeometry(.1,.1,.38,8).rotateZ(Math.PI/2);
+const carTyre=new R.MeshStandardMaterial({color:0x17181b,roughness:.95}),carRim=new R.MeshStandardMaterial({color:0xc6cace,roughness:.25,metalness:.85}),carTrim=new R.MeshStandardMaterial({color:0x202428,roughness:.55}),carGlass=new R.MeshPhysicalMaterial({color:0x15232c,roughness:.03,metalness:.3,clearcoat:1,clearcoatRoughness:.02});reflective.push(carRim,carGlass);
+function carShape(){const s=new R.Shape(),y0=wheelR,r=.6;s.moveTo(-2.62,y0+.22);s.lineTo(-2.52,y0-.04);s.lineTo(axles[1]-r,y0-.04);s.absarc(axles[1],y0,r,Math.PI,0,true);s.lineTo(axles[0]-r,y0-.04);s.absarc(axles[0],y0,r,Math.PI,0,true);s.lineTo(2.52,y0-.04);s.lineTo(2.64,y0+.28);
+ s.quadraticCurveTo(2.68,1.18,2.3,1.24);s.lineTo(.98,1.36);s.quadraticCurveTo(.58,1.42,.24,1.95);s.quadraticCurveTo(-.45,2.07,-1.15,1.99);s.quadraticCurveTo(-1.72,1.66,-1.96,1.4);s.lineTo(-2.5,1.32);s.quadraticCurveTo(-2.68,1.24,-2.62,y0+.22);return s}
+function glassShape(){const s=new R.Shape();s.moveTo(1.06,1.38);s.quadraticCurveTo(.66,1.46,.33,1.98);s.quadraticCurveTo(-.45,2.08,-1.17,2.01);s.quadraticCurveTo(-1.78,1.68,-2.04,1.4);s.lineTo(-1.9,1.31);s.lineTo(.9,1.31);s.closePath();return s}
+const bodyGeo=new R.ExtrudeGeometry(carShape(),{depth:carW-.2,bevelEnabled:true,bevelThickness:.1,bevelSize:.07,bevelSegments:3,curveSegments:12}).translate(0,0,-(carW-.2)/2).rotateY(-Math.PI/2);
+const glassGeo=new R.ExtrudeGeometry(glassShape(),{depth:carW+.02,bevelEnabled:false,curveSegments:10}).translate(0,0,-(carW+.02)/2).rotateY(-Math.PI/2);
+for(const v of vehicles){if(v.kind!=='car')continue;const g=v.g,paint=g.children[0].material;for(const o of g.children)o.visible=false;
+ const head=new R.MeshStandardMaterial({color:0xfff6de,emissive:0xfff0cc,emissiveIntensity:.15,roughness:.15}),tail=new R.MeshStandardMaterial({color:0x8c1010,emissive:0xff2414,emissiveIntensity:.12,roughness:.3});
+ const tmp=new R.Group(),part=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new R.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);tmp.add(o);return o};
+ part(bodyGeo,paint,0,0,0);part(boxGeo,paint,0,1.66,-.42,carW+.06,.64,.13);part(glassGeo,carGlass,0,0,0);
+ part(boxGeo,carTrim,0,.66,2.6,carW+.04,.28,.2);part(boxGeo,carTrim,0,.68,-2.6,carW+.04,.3,.2);part(boxGeo,carTrim,0,.86,2.66,1.05,.2,.06);
+ for(const s of [-1,1]){part(boxGeo,carTrim,s*(carW/2+.12),1.45,.82,.22,.13,.26);part(boxGeo,carTrim,s*(carW/2+.005),.62,0,.02,.12,2.1);part(boxGeo,head,s*.72,1.04,2.58,.5,.16,.1);part(boxGeo,tail,s*.76,1.08,-2.62,.46,.18,.08)}
+ tmp.updateMatrixWorld(true);const byMat=new Map();for(const o of tmp.children){if(!byMat.has(o.material))byMat.set(o.material,[]);byMat.get(o.material).push(o)}
+ for(const [m,list] of byMat){const o=new R.Mesh(merge(list,false),m);o.castShadow=o.receiveShadow=true;g.add(o)}
+ const wheels=[];for(const z of axles)for(const s of [-1,1]){const pivot=new R.Group();pivot.position.set(s*(carW/2-.2),wheelR,z);g.add(pivot);const spin=new R.Group();pivot.add(spin);for(const [geo,m] of [[tyreGeo,carTyre],[rimGeo,carRim],[hubGeo,carTrim]]){const o=new R.Mesh(geo,m);o.castShadow=true;spin.add(o)}wheels.push({pivot,spin,front:z>0})}
+ carRigs.push({v,wheels,head,tail})}
+// Palms: curved, tapered trunks with drooping two-sided fronds replace the cylinder-and-box palms.
+const leafA=new R.MeshStandardMaterial({color:0x3f7a45,roughness:.78,side:R.DoubleSide}),leafB=new R.MeshStandardMaterial({color:0x2f6639,roughness:.78,side:R.DoubleSide}),barkMat=mat(0x8a7152),nutMat=mat(0x6b4e2e);
+let pseed=91;const prand=()=>(pseed=(Math.imul(pseed,1664525)+1013904223)>>>0)/4294967296;
+function palmTrunk(h,lx,lz){const S=12,K=8,pos=[],idx=[];for(let i=0;i<=S;i++){const t=i/S,cx=lx*t*t*h,cz=lz*t*t*h,y=t*h,r=(.44-.2*t)*(i%2?1:1.06);for(let k=0;k<=K;k++){const a=k/K*Math.PI*2;pos.push(cx+Math.cos(a)*r,y,cz+Math.sin(a)*r)}}
+ for(let i=0;i<S;i++)for(let k=0;k<K;k++){const a=i*(K+1)+k,b=a+K+1;idx.push(a,b,a+1,a+1,b,b+1)}const g=new R.BufferGeometry();g.setAttribute('position',new R.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+function palmFronds(top,count,odd){const pos=[],idx=[];for(let f=0;f<count;f++){const a=(f*2+(odd?1:0))*Math.PI/count+prand()*.35,dx=Math.sin(a),dz=Math.cos(a),L=3.6+prand()*1.2,lift=odd?.6:1.15,droop=odd?2.3:1.7,N=10,base=pos.length/3;
+ for(let j=0;j<=N;j++){const s=j/N,d=s*L,y=top.y+Math.sin(s*Math.PI*.6)*lift-s*s*droop,cx=top.x+dx*d,cz=top.z+dz*d,w=1.05*Math.sin(Math.PI*Math.min(1,s*1.15+.05))*(1-s*.35)*(j%2?1:.7),px=dz,pz=-dx;
+  pos.push(cx,y,cz, cx+px*w,y-.38*w,cz+pz*w, cx-px*w,y-.38*w,cz-pz*w)}
+ for(let j=0;j<N;j++){const c=base+j*3,n=c+3;idx.push(c,c+1,n,n,c+1,n+1, c,n,c+2,c+2,n,n+2)}}
+ const g=new R.BufferGeometry();g.setAttribute('position',new R.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+const oldPalm=[],trunks=[];scene.traverse(o=>{if(o.isMesh&&o.parent===scene&&o.geometry===cylGeo&&o.material.color?.getHex()===0x866e4d)trunks.push(o)});
+const fronds=scene.children.filter(o=>o.isMesh&&o.geometry===boxGeo&&[0x376e4b,0x498658].includes(o.material.color?.getHex()));
+for(const t of trunks){const h=t.scale.y,x=t.position.x,z=t.position.z,y0=t.position.y-h/2;oldPalm.push(t);for(const f of fronds)if(Math.hypot(f.position.x-x,f.position.z-z)<2.2&&Math.abs(f.position.y-(h+1.3))<.6)oldPalm.push(f);
+ const la=prand()*Math.PI*2,lean=.05+prand()*.09,lx=Math.cos(la)*lean,lz=Math.sin(la)*lean,tr=new R.Mesh(palmTrunk(h+.3,lx,lz),barkMat);tr.position.set(x,y0,z);scene.add(tr);
+ const top=new V(x+lx*(h+.3),y0+h+.3,z+lz*(h+.3));for(const [odd,m] of [[false,leafA],[true,leafB]])scene.add(new R.Mesh(palmFronds(top,5,odd),m));
+ for(let i=0;i<3;i++){const a=i*2.1,n=new R.Mesh(new R.IcosahedronGeometry(.2,0),nutMat);n.position.set(top.x+Math.cos(a)*.3,top.y-.25,top.z+Math.sin(a)*.3);scene.add(n)}}
+for(const o of oldPalm)o.parent?.remove(o);
+// Rooftops: AC units, vents, and a water tank with an antenna on taller buildings.
+const roofs=scene.children.filter(o=>o.isMesh&&o.geometry===boxGeo&&o.material.color?.getHex()===0xece2d8&&Math.abs(o.scale.y-.6)<.01&&o.scale.x>6);
+for(const r of roofs){const w=r.scale.x-.7,d=r.scale.z-.7,y=r.position.y+.3,x=r.position.x,z=r.position.z;for(let i=0;i<2+Math.floor(prand()*2);i++){const ux=x+(prand()-.5)*w*.6,uz=z+(prand()-.5)*d*.6;box(0xc4c9c6,ux,y+.45,uz,1.5,.9,1.1);box(0x8d9491,ux,y+.92,uz,1.1,.06,.7)}
+ cyl(0x9aa19e,x+w*.3,y+.5,z-d*.3,.22,1);if(y>18){const tx=x-w*.22,tz=z+d*.2;for(const [a,b] of [[-1,-1],[-1,1],[1,-1],[1,1]])box(0x6d625a,tx+a*.8,y+.8,tz+b*.8,.14,1.6,.14);cyl(0x9a8a72,tx,y+2.6,tz,1.25,2.1);cyl(0x7d6f5c,tx,y+3.75,tz,1.32,.2);cyl(0x5c6566,x+w*.32,y+3,z+d*.3,.05,6)}}
 // Water: wave-normal Fresnel sky reflection and sun glint on top of the existing shoreline shader.
 const wm=water.material,ws=wm.fragmentShader,end='gl_FragColor=vec4(col,1.);}';
 if(wm.uniforms&&ws.endsWith(end)){Object.assign(wm.uniforms,{rTop:{value:new R.Color()},rHor:{value:new R.Color()},rSun:{value:new V()},rGlint:{value:1}});
@@ -548,9 +589,31 @@ function sky(){const l=looks[light];skyU.top.value.setHex(l.top);skyU.hor.value.
  if(wm.uniforms?.rTop){wm.uniforms.rTop.value.setHex(l.top).convertLinearToSRGB();wm.uniforms.rHor.value.setHex(l.hor).convertLinearToSRGB();wm.uniforms.rSun.value.copy(l.sun);wm.uniforms.rGlint.value=light===2?.25:light===1?1.4:1}
  if(!envCache[light]){envCache[light]=pmrem.fromScene(envScene,0,.1,100).texture}for(const m of reflective){m.envMap=envCache[light];m.envMapIntensity=l.env*.7;m.needsUpdate=true}
  hemi.intensity=l.hemi;sun.intensity=l.sunI;sun.color.setHex(l.sunCol===0x9fb6ff?0xaebfff:light===1?0xffb27a:0xfff0d8);scene.fog.color.setHex(l.fog);renderer.setClearColor(l.fog);renderer.toneMappingExposure=l.exp}
+// Light halos: soft additive glows on street lamps and car lights, brightest at night.
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.16,'rgba(255,255,255,.6)');gr.addColorStop(.45,'rgba(255,255,255,.14)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);const t=new R.CanvasTexture(c);t.colorSpace=R.SRGBColorSpace;return t})();
+const halos=[];function halo(color,size,parent,x,y,z,kind='lamp'){const m=new R.SpriteMaterial({map:glowTex,color,blending:R.AdditiveBlending,depthWrite:false,transparent:true,opacity:0});const s=new R.Sprite(m);s.scale.set(size,size,1);s.position.set(x,y,z);parent.add(s);halos.push({m,kind,parent});return s}
+for(const l of lamps)halo(0xffd39a,5.5,scene,l.position.x,l.position.y-.25,l.position.z);for(const o of nightLamps)if(o.isLight)halo(0xffc887,4,scene,o.position.x,o.position.y,o.position.z);
+for(const c of carRigs){for(const s of [-1,1]){halo(0xfff1d6,1.7,c.v.g,s*.72,1.04,2.72,'head');halo(0xff3a24,1.1,c.v.g,s*.76,1.08,-2.74,'tail')}
+ const pool=new R.Mesh(new R.PlaneGeometry(7,11),new R.MeshBasicMaterial({map:glowTex,color:0xffe7bd,blending:R.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,polygonOffset:true,polygonOffsetFactor:-2}));pool.rotation.x=-Math.PI/2;pool.position.set(0,.08,7.8);c.v.g.add(pool);c.pool=pool}
+// Particles: dust or exhaust behind a moving car, tyre smoke when braking hard, and spray behind boats.
+const PN=220,pPos=new Float32Array(PN*3),pVel=new Float32Array(PN*3),pCol=new Float32Array(PN*3),pAge=new Float32Array(PN).fill(1),pSize=new Float32Array(PN),pGrav=new Float32Array(PN),pLife=new Float32Array(PN).fill(1);let pNext=0;
+const pGeo=new R.BufferGeometry();pGeo.setAttribute('position',new R.BufferAttribute(pPos,3));pGeo.setAttribute('aCol',new R.BufferAttribute(pCol,3));pGeo.setAttribute('aAge',new R.BufferAttribute(pAge,1));pGeo.setAttribute('aSize',new R.BufferAttribute(pSize,1));
+const pU={scale:{value:400}},puffs=new R.Points(pGeo,new R.ShaderMaterial({uniforms:pU,transparent:true,depthWrite:false,
+ vertexShader:'attribute float aAge,aSize;attribute vec3 aCol;varying float vA;varying vec3 vC;uniform float scale;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;vA=aAge;vC=aCol;gl_PointSize=aAge>=1.?0.:aSize*(1.+aAge*2.4)*scale/-mv.z;}',
+ fragmentShader:'varying float vA;varying vec3 vC;void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d)*4.;if(r>1.)discard;gl_FragColor=vec4(vC,(1.-r)*(1.-vA)*.45);}'}));puffs.frustumCulled=false;scene.add(puffs);
+const tmpV=new V();function emit(g,x,y,z,col,size,vx,vy,vz,grav,life){g.localToWorld(tmpV.set(x,y,z));const i=pNext;pNext=(pNext+1)%PN;pPos.set([tmpV.x,tmpV.y,tmpV.z],i*3);pVel.set([vx,vy,vz],i*3);pCol.set(col,i*3);pAge[i]=0;pSize[i]=size;pGrav[i]=grav;pLife[i]=life}
+let emitAcc=0;const dust=[.8,.74,.62],smoke=[.72,.74,.76],spray=[.92,.97,1];
+function vfx(dt){const night=[0,.5,1][light];for(const h of halos){const lit=h.kind==='lamp'||ride?.g===h.parent;h.m.opacity=lit?(h.kind==='lamp'?night:night*.9+(h.kind==='tail'?.15:0)):0}
+ for(const c of carRigs){const on=ride===c.v,brake=on&&keys.has(' ')&&Math.abs(c.v.speed)>1;c.head.emissiveIntensity=on?.4+night*2.6:.15;c.tail.emissiveIntensity=brake?2.6:on?.3+night*1.4:.12;c.pool.material.opacity=on?night*.32:0;
+  const steer=on?(Number(keys.has('a')||keys.has('arrowleft'))-Number(keys.has('d')||keys.has('arrowright')))*.38:0;for(const w of c.wheels){w.spin.rotation.x+=c.v.speed*dt/wheelR;if(w.front)w.pivot.rotation.y+=(steer-w.pivot.rotation.y)*Math.min(1,dt*8)}}
+ if(ride&&Math.abs(ride.speed)>3){const v=ride,sp=Math.abs(v.speed),g=v.g;emitAcc+=dt*Math.min(40,sp*.8);const offroad=surface(g.position.x,g.position.z)<1.9;
+  while(emitAcc>1){emitAcc--;const s=Math.random()<.5?-1:1,j=()=>Math.random()-.5;if(v.kind==='boat')emit(g,s*1.3,.4,-2.9,spray,.9,j()*2+s*1.5,2.6+Math.random()*2,j()*2,9.8,.9);else if(v.kind==='car'||v.kind==='utility'){const braking=keys.has(' ')&&sp>8;emit(g,s*.95,.25,-1.9,braking?smoke:offroad?dust:smoke,braking?1.6:offroad?1.3:.7,j()*1.5,.6+Math.random(),j()*1.5,-.3,braking?1.6:offroad?1.5:.8)}}}
+ for(let i=0;i<PN;i++){if(pAge[i]>=1)continue;pAge[i]=Math.min(1,pAge[i]+dt/pLife[i]);const k=i*3;pVel[k+1]-=pGrav[i]*dt;pPos[k]+=pVel[k]*dt;pPos[k+1]+=pVel[k+1]*dt;pPos[k+2]+=pVel[k+2]*dt}
+ pGeo.attributes.position.needsUpdate=pGeo.attributes.aAge.needsUpdate=pGeo.attributes.aCol.needsUpdate=pGeo.attributes.aSize.needsUpdate=true;pU.scale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360))}
+let lastFx=performance.now();
 let shownLight=-1;const base=renderer.render.bind(renderer);
 renderer.render=(s,c)=>{if(s===scene){frame++;if(frame===2){probe=new Map();scene.updateMatrixWorld(true);scene.traverse(o=>{if(o.isMesh)probe.set(o,o.matrixWorld.elements.join())})}if(frame===5)batch();
-  if(shownLight!==light){shownLight=light;sky()}skyDome.position.copy(c.position);
+  if(shownLight!==light){shownLight=light;sky()}{const now=performance.now();vfx(Math.min((now-lastFx)/1000,.05));lastFx=now}skyDome.position.copy(c.position);
   const f=ride?ride.g.position:player.position,l=looks[light],tex=170/2048;const fx=Math.round(f.x/tex)*tex,fz=Math.round(f.z/tex)*tex;sun.target.position.set(fx,f.y,fz);sun.position.set(fx+l.sun.x*420,f.y+l.sun.y*420,fz+l.sun.z*420);sun.target.updateMatrixWorld()}
  base(s,c)};
 })();
