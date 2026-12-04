@@ -52,21 +52,24 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
 | Category | Jobs | What you do |
 | --- | --- | --- |
 | Start | Getting started (automatic) | Get in the car, drive to a marker, open the job board. Pays $50 |
-| Taxi | 8 fares between districts | Stop at the pickup, then drive to the drop-off and stop again |
+| Taxi | 8 fares between districts, 2 VIP fares | Stop at the pickup, then drive to the drop-off and stop again. VIPs pay more but cancel if you run a red, crash or hit anyone |
 | Courier | 4 routes | Three road stops; stop at each one |
 | Race | 5 circuits | Road checkpoints against the clock; cars stall off-road, so stay on the road |
 | Work | Quarry haul | Dump truck: load at the quarry, then press G at the port drop |
 | Water | Keys harbour run | Boat: pass every buoy around Shoeless Keys |
 | Air | Coastal flight | Plane: fly through 7 rings, then land on the VCIA runway and stop |
 | Explore | District sightseeing, District tour | Walk to each district sign; finish the J tour |
+| Police | Getaway, Most wanted | Earn one (or three) wanted stars, then lose the police without getting busted |
+| Driving | Wait for green, Driving test | Stop at a red light and go on green; drive Emerald Springs → Vice Beach with no offences |
 | Challenge | Top speed, Emergency stop, Cloud base | Reach 110 mph; stop from 90 mph inside a marker; climb to 350 ft and land |
 | Collectibles | 12 seashells | Pink shells on the district pads (dots on the minimap), $25 each |
 
 ### How the missions were tested
 
-- **Real browser input:** on a fresh save the tutorial started by itself. Pressing E next to the car got in and advanced it to step 2. Holding W drove the car to 57 mph, and holding Space stopped it. Pressing O opened the board (25 jobs), paid $50 and finished the tutorial. A real mouse click on a job's Start button started a taxi fare.
+- **Real browser input:** on a fresh save the tutorial started by itself. Pressing E next to the car got in and advanced it to step 2. Holding W drove the car to 57 mph, and holding Space stopped it. Pressing O opened the board (then 25 jobs; now 31), paid $50 and finished the tutorial. A real mouse click on a job's Start button started a taxi fare.
 - **Mission logic only:** a test script placed the right vehicle (or the player) on each step in turn, with speed 0 and the dump bed raised where needed. All 24 scripted jobs completed and paid out. The District tour job was not scripted; it completes when the J tour is finished. This proves the step, stop, dump, ring, landing and on-foot checks, not that each route is comfortable to drive.
 - **Marker placement:** every ground marker was checked against the game's own ground and collision rules. Road and pad markers sit on drivable ground with no wall, buoys are on water, and sign markers are walkable. Two markers were inside buildings and were moved to the nearest free spot.
+- **Police and driving jobs (scripted):** Getaway and Most wanted completed when the wanted level was raised and then cleared. A simulated bust during Getaway failed it with "Busted · the police caught you". A crash during a VIP fare failed it with "Job failed · you crashed into traffic". In Wait for green, stopping 30 m from a red signal advanced the job, and crossing the line on green completed it with no wanted star. The driving test completed when its checkpoints were visited in order. The game clock was moved forward to cycle the lights.
 - **Not yet driven end to end with real keys:** every job, because the game runs below 1 fps in software WebGL here. Race time limits are estimates (route length at about 36 units/s), so they may be too tight or too loose.
 
 ## Traffic, lights, pedestrians and police (added 2026-12-04)

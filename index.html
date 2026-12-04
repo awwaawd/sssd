@@ -656,6 +656,27 @@ M.push({id:'speed',cat:'Challenge',title:'Top speed',desc:'In a car, reach 110 m
 M.push({id:'brake',cat:'Challenge',title:'Emergency stop',desc:'Get above 90 mph, then stop inside the marker in Emerald Springs.',need:'car',steps:[{x:0,z:0,r:0,any:true,cond:()=>Math.abs(ride.speed)*2.24>=90,label:'Get above 90 mph'},{x:pads[3][0],z:pads[3][1],r:14,stop:true,label:'Stop inside the Emerald Springs marker'}],limit:150,reward:180,from:3});
 M.push({id:'altitude',cat:'Challenge',title:'Cloud base',desc:'Climb the plane to 350 ft, then land anywhere flat and stop.',need:'plane',steps:[{x:0,z:0,r:0,any:true,cond:()=>ride.g.position.y*3.28>=350,label:'Climb to 350 ft (hold R)'},{x:0,z:0,r:0,any:true,cond:()=>ride.g.position.y<3&&Math.abs(ride.speed)<4,label:'Land and stop'}],limit:200,reward:220,from:4});
 M.push({id:'tour',cat:'Explore',title:'District tour',desc:'The original six-district tour. Press J to start it any time; finishing it pays out here too.',need:'',steps:[{x:0,z:0,r:0,any:true,cond:()=>tourProgress?.completed,label:'Finish the J district tour'}],limit:0,reward:300,from:0});
+// Police and road-rules jobs. They read the wanted level and signals from the ambient-life block at run time.
+const AP=()=>window.ambientParts,stars=()=>AP()?.heat.level??0;
+// Remember the offence and bust counters when a job starts, so later changes can fail it.
+const watch=a=>{const h=AP()?.heat;if(!h)return null;if(a.t0===undefined){a.t0=elapsed;a.f0=h.fines}return h};
+const busted=a=>{const h=watch(a);return h&&h.fines>a.f0?'Busted · the police caught you':null};
+const clean=a=>{const h=watch(a);return h&&h.lastHit>a.t0?'Job failed · you '+(h.why||'broke a road rule'):busted(a)};
+M.push({id:'getaway',cat:'Police',title:'Getaway',desc:'Earn a wanted star (crash into traffic, run a red light or knock someone down), then lose the police: stay over 150 m from the police car for 12 s. Getting busted fails the job.',need:'car',
+ steps:[{x:0,z:0,r:0,any:true,cond:()=>stars()>=1,label:'Get a wanted star'},{x:0,z:0,r:0,any:true,cond:()=>stars()===0,label:'Lose the police (150 m away for 12 s)'}],fail:busted,limit:240,reward:250,from:0});
+M.push({id:'most-wanted',cat:'Police',title:'Most wanted',desc:'Reach three wanted stars, then shake off every one of them without getting busted. The police car gets faster with each star.',need:'car',
+ steps:[{x:0,z:0,r:0,any:true,cond:()=>stars()>=3,label:'Reach three wanted stars'},{x:0,z:0,r:0,any:true,cond:()=>stars()===0,label:'Lose all three stars'}],fail:busted,limit:480,reward:650,from:3});
+// Stop on red at any signal, then go on green.
+function signalAhead(q){const me=ride.g.position,P=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-P[0],B[1]-P[1]),dx=(B[0]-P[0])/L,dz=(B[1]-P[1])/L,rx=B[0]-me.x,rz=B[1]-me.z;
+ return {along:rx*dx+rz*dz,lat:Math.abs(rx*dz-rz*dx),facing:Math.sin(ride.a)*dx+Math.cos(ride.a)*dz>.5}}
+M.push({id:'red-light',cat:'Driving',title:'Wait for green',desc:'Drive to any traffic light while it is red and stop before the line, then go when it turns green. Each road into a district centre has a light 22 m before the junction.',need:'car',
+ steps:[{x:0,z:0,r:0,any:true,label:'Stop before the line at a red light',cond:a=>{const A=AP();if(!A||Math.abs(ride.speed)>.5)return false;for(const q of A.signals){const g=signalAhead(q);if(g.facing&&g.lat<9&&g.along>22&&g.along<40&&A.lightAt(q.to,q.from)==='red'){a.sig=q;return true}}return false}},
+  {x:0,z:0,r:0,any:true,label:'Go when the light turns green',cond:a=>{const g=signalAhead(a.sig);return AP().lightAt(a.sig.to,a.sig.from)==='green'&&g.along<22}}],fail:clean,limit:180,reward:120,from:0});
+M.push({id:'driving-test',cat:'Driving',title:'Driving test',desc:'Drive from Emerald Springs to Vice Beach through every checkpoint. Running a red light, crashing into traffic or hitting a pedestrian fails the test.',need:'car',
+ steps:roadRoute([3,0]),fail:clean,limit:Math.round(len(roadRoute([3,0]))/14+60),reward:220,from:3});
+for(const [a,b,who] of [[0,5,'a nervous film producer'],[2,3,'a judge on the way to court']]){
+ const steps=[{x:pads[a][0]+6,z:pads[a][1],r:12,stop:true,label:'Pick up '+who+' in '+name(a)},{x:pads[b][0]+6,z:pads[b][1],r:12,stop:true,label:'Drop off in '+name(b)}];
+ M.push({id:'vip-'+a+'-'+b,cat:'Taxi',title:'VIP: '+name(a)+' → '+name(b),desc:'Drive '+who+' to '+name(b)+'. They pay well but cancel the ride if you run a red light, crash or hit anyone.',need:'car',steps,fail:clean,limit:Math.round(len([{x:pads[a][0],z:pads[a][1]},...path(a,b).map(i=>({x:pads[i][0],z:pads[i][1]}))])/11+70),reward:380,from:a})}
 // Tutorial shown on first run.
 const tutorial={id:'tutorial',cat:'Start',title:'Getting started',desc:'Learn to drive and find work.',need:'',steps:[{x:0,z:0,r:0,any:true,cond:()=>ride?.kind==='car',label:'Walk to the red car (W/A/S/D) and press E to get in'},{...(([x,z])=>({x,z}))(at(0,3,.14)),r:14,label:'Drive to the yellow marker: W accelerates, A/D steer, Space brakes'},{x:0,z:0,r:0,any:true,cond:()=>board.open,label:'Press O to open the job board'}],limit:0,reward:50};
 // HUD: objective panel, cash, and the job board.
@@ -691,9 +712,10 @@ function tick(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;co
  const a=active,m=a.m,st=m.steps[a.i];obj.replaceChildren();const head=document.createElement('b');head.textContent=m.cat+' · '+m.title;const tm=document.createElement('span');tm.className='t';obj.append(tm,head);const line=document.createElement('div');obj.append(line);
  if(!needOk(m.need)){line.textContent=needText(m.need)+' to continue.';const v=m.need&&m.need!=='foot'?nearestVehicle(m.need):null;vehBlip.visible=!!v;if(v){vehBlip.position.set(v.g.position.x,v.g.position.y+6+Math.sin(elapsed*3)*.4,v.g.position.z);line.textContent+=' Nearest: '+Math.round(v.g.position.distanceTo(p))+' m (yellow arrow).';target=v.g.position}else target=null;beam.visible=gring.visible=aring.visible=false;tm.textContent=m.limit?fmt(m.limit-a.t):'';return}
  vehBlip.visible=false;a.started=true;a.t+=dt;if(m.limit){tm.textContent=fmt(m.limit-a.t);if(a.t>m.limit){finish(false,'Out of time · '+m.title);return}}
+ if(m.fail){const f=m.fail(a);if(f){finish(false,f);return}}
  const dist=Math.hypot(p.x-st.x,p.z-st.z),speed=ride?Math.abs(ride.speed):0;line.textContent=st.label+(st.any?'':' · '+Math.round(dist)+' m')+' ('+(a.i+1)+'/'+m.steps.length+')';
  if(st.any){beam.visible=gring.visible=aring.visible=false;target=null}else{target=new V(st.x,st.y??p.y,st.z);const air=st.y!==undefined;beam.visible=gring.visible=!air;aring.visible=air;if(air){aring.position.set(st.x,st.y,st.z);aring.scale.setScalar(st.r);const nx=m.steps[a.i+1]||st;aring.lookAt(nx.x,nx.y??st.y,nx.z)}else{const gy=Math.max(surface(st.x,st.z),-1.9);beam.position.set(st.x,gy+30,st.z);beam.scale.set(st.r*.9,1,st.r*.9);gring.position.set(st.x,gy+.25,st.z);gring.scale.setScalar(st.r);beamMat.opacity=.2+.08*Math.sin(elapsed*4)}}
- let hit=st.any?st.cond():dist<st.r&&(st.y===undefined||Math.abs(p.y-st.y)<st.r*.8);if(hit&&st.stop&&speed>3){line.textContent+=' · Stop!';hit=false}if(hit&&st.land&&p.y>3)hit=false;if(hit&&st.dump&&!raised){line.textContent+=' · Press G';hit=false}if(hit&&st.cond&&!st.any)hit=st.cond();
+ let hit=st.any?st.cond(a):dist<st.r&&(st.y===undefined||Math.abs(p.y-st.y)<st.r*.8);if(hit&&st.stop&&speed>3){line.textContent+=' · Stop!';hit=false}if(hit&&st.land&&p.y>3)hit=false;if(hit&&st.dump&&!raised){line.textContent+=' · Press G';hit=false}if(hit&&st.cond&&!st.any)hit=st.cond(a);
  if(hit){a.i++;if(a.i>=m.steps.length)finish(true);else if(!m.race)shout(st.label.split(' ')[0]==='Pick'?'Passenger aboard':'✓','#f5d76e')}}
 let target=null;const X=x=>105+x*.143,Z=z=>72+z*.126;
 function drawBlips(){const p=ride?ride.g.position:player.position;if(target){map.strokeStyle='#ffd94a';map.lineWidth=2;map.setLineDash([4,3]);map.beginPath();map.moveTo(X(p.x),Z(p.z));map.lineTo(X(target.x),Z(target.z));map.stroke();map.setLineDash([]);map.fillStyle='#ffd94a';map.beginPath();map.arc(X(target.x),Z(target.z),4,0,7);map.fill()}
@@ -749,7 +771,7 @@ const bez=(p,t)=>{const u=1-t;return [u*u*p[0][0]+2*u*t*p[1][0]+t*t*p[2][0],u*u*
 // Wanted level: hitting traffic or knocking down a pedestrian raises heat, and a police car gives chase.
 const hud=document.createElement('div');hud.id='heat';hud.style.cssText='position:absolute;left:50%;top:76px;transform:translateX(-50%);color:#ffd166;font:600 20px system-ui;letter-spacing:.12em;text-shadow:0 1px 3px #000a;white-space:nowrap';$('ui').append(hud);
 const heat={level:0,cool:0,bust:0,lastHit:-9,fines:0};let cop=null;
-function raise(why){if(elapsed-heat.lastHit<2.5)return;heat.lastHit=elapsed;heat.level=Math.min(3,heat.level+1);heat.cool=0;toastMsg((heat.level===1?'Police alerted: ':'Wanted level up: ')+why)}
+function raise(why){if(elapsed-heat.lastHit<2.5)return;heat.lastHit=elapsed;heat.why=why;heat.level=Math.min(3,heat.level+1);heat.cool=0;toastMsg((heat.level===1?'Police alerted: ':'Wanted level up: ')+why)}
 const note=document.createElement('div');note.style.cssText='position:absolute;left:50%;top:104px;transform:translateX(-50%);color:#ffe6a8;font:600 15px system-ui;text-shadow:0 1px 3px #000a;white-space:nowrap';$('ui').append(note);let noteUntil=0;
 function toastMsg(t){note.textContent=t;noteUntil=elapsed+4}
 function buildCop(src,paint){const g=new R.Group(),body=new R.Mesh(bake(src,mt=>mt===paint?new R.Color(0x14213d):null),lifeMat);g.add(body);
@@ -803,7 +825,7 @@ function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if
   else if(p.wait>0)p.wait-=dt;
   else{const dx=p.tx-pos.x,dz=p.tz-pos.z,d=Math.hypot(dx,dz);if(d<.6){[p.tx,p.tz]=freeSpot(p.pad);p.wait=1+lr()*4}else{const nx=pos.x+dx/d*p.speed*dt,nz=pos.z+dz/d*p.speed*dt,y=surface(nx,nz);if(y<1.4||blocked(nx,nz,y,.35)){[p.tx,p.tz]=freeSpot(p.pad)}else{pos.x=nx;pos.z=nz}let r=Math.atan2(dx,dz)-m.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));m.rotation.y+=r*Math.min(1,dt*6)}}
   const walking=p.wait<=0||p.dodge>0;pos.y=surface(pos.x,pos.z)+(walking?Math.abs(Math.sin(elapsed*8+p.speed*9))*.09:0)}
- police(dt,me,!ride);if(elapsed>noteUntil)note.textContent='';
+ police(dt,me,!ride);if(elapsed>noteUntil)note.textContent='';{const bo=$('board'),v=bo&&!bo.hidden?'hidden':'';hud.style.visibility=note.style.visibility=v}
  window.ambient={traffic:traffic.length,peds:peds.length,moving:traffic.filter(c=>c.speed>1).length,turning:traffic.filter(c=>c.turn).length,waiting:traffic.filter(c=>c.speed<.5&&c.light&&c.light!=='green').length,down:peds.filter(p=>p.down>0).length,heat:heat.level,cop:cop.visible&&[Math.round(cop.position.x),Math.round(cop.position.z),Math.round(cop.userData.speed)],fines:heat.fines,first:traffic[0]&&[Math.round(traffic[0].mesh.position.x),Math.round(traffic[0].mesh.position.z)]}}
 window.ambientParts={traffic,peds,signals,heat,step:()=>step(),get cop(){return cop},raise:w=>{heat.lastHit=-9;raise(w)},lightAt};
 const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene){if(!built&&window.renderStats)build();if(built)step()}base(s,c)};
