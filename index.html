@@ -478,4 +478,81 @@ const reviewWake=wakeFX;wakeFX=t=>{reviewWake(t);for(const w of wakeTrail){if(w.
 for(const x of [167,181]){dbox(0x787966,x,4.1,-435,.12,4.7,.13);dbox(0xb4a17a,x,6.45,-435,.55,.14,.24);}for(const x of [153,202])dbox(0xb3a179,x,1.83,-441,2.72,.24,.26);
 
 hemi.intensity=1.25;sun.intensity=2.65;sun.color.setHex(0xffeed7);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;
-</script></body></html>
+</script><script>
+// Render quality pass: static mesh batching, sun shadows, sky dome, image-based lighting, car paint and water reflections.
+(()=>{
+const R=THREE, lin=h=>new R.Color(h), disp=h=>new R.Color().setHex(h,R.LinearSRGBColorSpace);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=R.PCFSoftShadowMap;
+// Day, sunset and night palettes, indexed by the existing `light` state (T key).
+const looks=[
+ {top:0x3a7fc4,hor:0xc4e1ee,gnd:0x9cc4cf,sun:new V(-.47,.84,.27),sunCol:0xfff0d2,glow:1,hemi:1.05,sunI:2.9,env:.75,fog:0xb3d5e4,exp:1.08},
+ {top:0x3d4f8c,hor:0xf3a777,gnd:0xb98974,sun:new V(-.86,.2,.47),sunCol:0xffa25e,glow:1.6,hemi:1.05,sunI:2.2,env:.6,fog:0xd8a183,exp:1.05},
+ {top:0x050b1f,hor:0x1d2b4f,gnd:0x121a30,sun:new V(.4,.6,-.69),sunCol:0x9fb6ff,glow:.35,hemi:.5,sunI:.3,env:.35,fog:0x1f2b4a,exp:1.2}];
+for(const l of looks)l.sun.normalize();
+const skyU={top:{value:lin(0)},hor:{value:lin(0)},gnd:{value:lin(0)},sunDir:{value:new V()},sunCol:{value:lin(0)},glow:{value:1},stars:{value:0}};
+const skyMat=new R.ShaderMaterial({uniforms:skyU,side:R.BackSide,depthWrite:false,depthTest:false,fog:false,
+ vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform vec3 top,hor,gnd,sunCol,sunDir;uniform float glow,stars;varying vec3 d;
+ float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+ void main(){vec3 v=normalize(d);float y=v.y;
+ vec3 c=y>0.?mix(hor,top,pow(smoothstep(0.,.62,y),.62)):mix(hor,gnd,smoothstep(0.,-.18,y));
+ float s=max(dot(v,sunDir),0.);c+=sunCol*(smoothstep(.9994,.9998,s)*6.+pow(s,48.)*.45*glow+pow(s,5.)*.16*glow);
+ c+=sunCol*.06*glow*exp(-abs(y)*9.);
+ if(stars>0.){vec3 q=floor(v*420.);float st=step(.9985,h3(q))*smoothstep(.05,.3,y);c+=vec3(st*stars);}
+ gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`});
+const skyDome=new R.Mesh(new R.SphereGeometry(1900,64,32),skyMat);skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
+// Reflections: prefilter the same sky into an environment map, once per time of day.
+const pmrem=new R.PMREMGenerator(renderer), envScene=new R.Scene(), envCache=[];envScene.add(new R.Mesh(new R.SphereGeometry(50,32,16),skyMat));
+// Sun shadows follow the player; the orthographic frustum covers the near playfield.
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-85;sc.right=85;sc.top=85;sc.bottom=-85;sc.near=10;sc.far=900;sc.updateProjectionMatrix();sun.shadow.bias=-.00035;sun.shadow.normalBias=.035;sun.shadow.radius=3;scene.add(sun.target);
+// Car paint, glass and tyres: lacquered physical materials on the drivable cars only. Only these sample the
+// environment map, which keeps the per-pixel cost of image-based lighting off the rest of the world.
+const reflective=[];for(const v of vehicles){if(v.kind!=='car'&&v.kind!=='utility')continue;const body=v.g.children[0].material,paint=new R.MeshPhysicalMaterial({color:body.color,roughness:.42,metalness:0,clearcoat:.7,clearcoatRoughness:.12});
+ const glass=new R.MeshPhysicalMaterial({color:0x1d3442,roughness:.04,metalness:.25,clearcoat:1,clearcoatRoughness:.02}),tyre=new R.MeshStandardMaterial({color:0x1b1d21,roughness:.92});
+ reflective.push(paint,glass);v.g.traverse(o=>{if(!o.isMesh)return;const h=o.material.color?.getHex();if(o.material===body)o.material=paint;else if(h===0x3c6275||h===0x2c3538)o.material=glass;else if(h===0x24262c)o.material=tyre;})}
+// Water: wave-normal Fresnel sky reflection and sun glint on top of the existing shoreline shader.
+const wm=water.material,ws=wm.fragmentShader,end='gl_FragColor=vec4(col,1.);}';
+if(wm.uniforms&&ws.endsWith(end)){Object.assign(wm.uniforms,{rTop:{value:new R.Color()},rHor:{value:new R.Color()},rSun:{value:new V()},rGlint:{value:1}});
+ wm.fragmentShader='uniform vec3 rTop,rHor,rSun;uniform float rGlint;\n'+ws.slice(0,-end.length)+`
+ vec2 P=w.xz;float T=clock;vec2 G=vec2(0.);
+ vec2 k1=vec2(.21,.13),k2=vec2(-.09,.31),k3=vec2(.57,-.36),k4=vec2(-.83,-.61);
+ G+=cos(dot(k1,P)-T*1.1)*k1*.34+cos(dot(k2,P)+T*.9)*k2*.3+cos(dot(k3,P)-T*1.7)*k3*.11+cos(dot(k4,P)-T*2.3)*k4*.06;
+ vec3 N=normalize(vec3(-G.x,1.,-G.y));vec3 Vd=normalize(cameraPosition-w);
+ float F=.02+.98*pow(1.-max(dot(N,Vd),0.),5.);vec3 Rf=reflect(-Vd,N);
+ vec3 sky=mix(rHor,rTop,smoothstep(0.,.55,Rf.y));col=mix(col,sky,clamp(F,0.,1.)*.72);
+ float sp=max(dot(Rf,rSun),0.);col+=rGlint*(pow(sp,380.)*2.6+pow(sp,40.)*.12)*(1.-haze);
+ gl_FragColor=vec4(col,1.);}`;wm.needsUpdate=true}
+// Static batching: after a few frames, merge every mesh that has not moved into one draw call per material.
+const dynamicRoots=new Set([player,marker,train,wake,...vehicles.map(v=>v.g),...critters.map(c=>c.a)]),cache=new Set(materials.values()),noop=R.Material.prototype.onBeforeCompile;
+function candidate(o){if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.visible)return false;const m=o.material;if(Array.isArray(m)||!(m.isMeshStandardMaterial)||m.transparent||m.map||m.onBeforeCompile!==noop||m.alphaTest)return false;const g=o.geometry;if(!g.attributes.position||!g.attributes.normal||g.morphAttributes.position)return false;for(let p=o;p;p=p.parent){if(dynamicRoots.has(p)||!p.visible&&p!==o)return false;if(p===scene)return true}return false}
+let probe=null,frame=0,batched=0;const shadowAll=()=>scene.traverse(o=>{if(o.isMesh&&o!==skyDome){const m=o.material;const opaque=!Array.isArray(m)&&!m.transparent&&!m.isShaderMaterial;o.castShadow=opaque&&!(m.isMeshBasicMaterial);o.receiveShadow=!m.isMeshBasicMaterial&&!m.isShaderMaterial}});
+function merge(list,color){let nv=0,ni=0;for(const o of list){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+ const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=color?new Float32Array(nv*3):null,idx=new Uint32Array(ni),v=new V(),n=new V(),nm=new R.Matrix3();let ov=0,oi=0;
+ for(const o of list){const g=o.geometry,P=g.attributes.position,Nn=g.attributes.normal,M=o.matrixWorld;nm.getNormalMatrix(M);const c=o.material.color;
+  for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(M);n.fromBufferAttribute(Nn,i).applyMatrix3(nm).normalize();const j=(ov+i)*3;pos[j]=v.x;pos[j+1]=v.y;pos[j+2]=v.z;nor[j]=n.x;nor[j+1]=n.y;nor[j+2]=n.z;if(col){col[j]=c.r;col[j+1]=c.g;col[j+2]=c.b}}
+  const flip=M.determinant()<0,I=g.index,cnt=I?I.count:P.count;for(let i=0;i<cnt;i+=3){const a=I?I.getX(i):i,b=I?I.getX(i+1):i+1,d=I?I.getX(i+2):i+2;idx[oi++]=ov+a;idx[oi++]=ov+(flip?d:b);idx[oi++]=ov+(flip?b:d)}ov+=P.count}
+ const geo=new R.BufferGeometry();geo.setAttribute('position',new R.BufferAttribute(pos,3));geo.setAttribute('normal',new R.BufferAttribute(nor,3));if(col)geo.setAttribute('color',new R.BufferAttribute(col,3));geo.setIndex(new R.BufferAttribute(idx,1));geo.computeBoundingSphere();geo.computeBoundingBox();return geo}
+function batch(){scene.updateMatrixWorld(true);const groups=new Map();for(const [o,m] of probe){if(o.matrixWorld.elements.join()!==m||!candidate(o))continue;const mt=o.material,shared=cache.has(mt);const key=shared?'c'+mt.side+(mt.flatShading?'f':''):mt;if(!groups.has(key))groups.set(key,{shared,list:[],mat:mt});groups.get(key).list.push(o)}
+ const sharedMats=new Map();for(const [key,{shared,list,mat:mt}] of groups){if(list.length<2&&!shared)continue;let material=mt;if(shared){if(!sharedMats.has(key))sharedMats.set(key,new R.MeshStandardMaterial({vertexColors:true,roughness:mt.roughness,metalness:mt.metalness,side:mt.side,flatShading:mt.flatShading}));material=sharedMats.get(key)}
+  // Keep batches spatially local so frustum culling still works: split into 260-unit tiles.
+  const tiles=new Map();for(const o of list){const p=o.getWorldPosition(v0),k=Math.floor(p.x/260)+','+Math.floor(p.z/260);if(!tiles.has(k))tiles.set(k,[]);tiles.get(k).push(o)}
+  for(const t of tiles.values()){const mesh=new R.Mesh(merge(t,shared),material);mesh.matrixAutoUpdate=false;mesh.name='static-batch';scene.add(mesh);for(const o of t){o.parent.remove(o);batched++}}}
+ // Empty static groups no longer need per-frame matrix updates.
+ scene.traverse(o=>{if(o.isGroup&&!dynamicRoots.has(o)&&o.children.length===0)o.matrixAutoUpdate=false});shadowAll();window.renderStats={batched}}
+const v0=new V();
+function sky(){const l=looks[light];skyU.top.value.setHex(l.top);skyU.hor.value.setHex(l.hor);skyU.gnd.value.setHex(l.gnd);skyU.sunDir.value.copy(l.sun);skyU.sunCol.value.setHex(l.sunCol);skyU.glow.value=l.glow;skyU.stars.value=light===2?1.4:0;
+ if(wm.uniforms?.rTop){wm.uniforms.rTop.value.setHex(l.top).convertLinearToSRGB();wm.uniforms.rHor.value.setHex(l.hor).convertLinearToSRGB();wm.uniforms.rSun.value.copy(l.sun);wm.uniforms.rGlint.value=light===2?.25:light===1?1.4:1}
+ if(!envCache[light]){envCache[light]=pmrem.fromScene(envScene,0,.1,100).texture}for(const m of reflective){m.envMap=envCache[light];m.envMapIntensity=l.env*.7;m.needsUpdate=true}
+ hemi.intensity=l.hemi;sun.intensity=l.sunI;sun.color.setHex(l.sunCol===0x9fb6ff?0xaebfff:light===1?0xffb27a:0xfff0d8);scene.fog.color.setHex(l.fog);renderer.setClearColor(l.fog);renderer.toneMappingExposure=l.exp}
+let shownLight=-1;const base=renderer.render.bind(renderer);
+renderer.render=(s,c)=>{if(s===scene){frame++;if(frame===2){probe=new Map();scene.updateMatrixWorld(true);scene.traverse(o=>{if(o.isMesh)probe.set(o,o.matrixWorld.elements.join())})}if(frame===5)batch();
+  if(shownLight!==light){shownLight=light;sky()}skyDome.position.copy(c.position);
+  const f=ride?ride.g.position:player.position,l=looks[light],tex=170/2048;const fx=Math.round(f.x/tex)*tex,fz=Math.round(f.z/tex)*tex;sun.target.position.set(fx,f.y,fz);sun.position.set(fx+l.sun.x*420,f.y+l.sun.y*420,fz+l.sun.z*420);sun.target.updateMatrixWorld()}
+ base(s,c)};
+})();
+</script>
+</body></html>
