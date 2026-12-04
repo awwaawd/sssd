@@ -113,7 +113,8 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Getaway (second session) | First try: got the star, then the car pinned against the road edge over water while fleeing (bug 5). After the fix: the driver rammed traffic up to three stars, snagged on a kerb, and the police busted it. The job failed with "Busted · the police caught you" and a $150 fine, which is the intended result |
 | Driving test (second session) | Passed, $220, stopping at red lights along the route |
 | VIP Vice Beach → Mount Kalaga (second session) | Passed, $380, with no offences |
-| Coastal flight (second session) | Not reached: the 4-minute test cap ran out while walking and swimming about 900 m to the plane |
+| Coastal flight (third session) | Passed, $500: took off, flew all seven rings, landed on the VCIA runway and stopped. The player was placed next to the plane before the job; every input after that was real |
+| Cloud base (third session) | Failed (out of time): the plane ran along the ground into the invisible map edge at x = −1100 and was held there at 7 mph, too slow to climb (bug 6). The test driver only held W and didn't turn |
 
 Bugs found and fixed:
 
@@ -121,11 +122,14 @@ Bugs found and fixed:
 - **Timed jobs started the clock straight away.** Races, taxis, couriers, the driving test and VIP fares started timing when you accepted the job, even from the other side of the map. Fort Dash gave 19 s with the start 662 m away. The clock now starts at the first marker, and the timer says "Clock starts at the first marker" until then. Challenges whose first step is the task itself (top speed, climb) still time from the start.
 - **Cars stuck to walls with a phantom speed.** Driving into a building held the car against it, with the speedometer showing about 21 mph while the car stood still. A car that is pressed against something now bounces back.
 - **Cars stopped dead at road edges (bug 5).** In the base build, a car whose next step would leave solid ground (a road edge over water, a shoreline) simply doesn't move, and holding W keeps a phantom speed. Cars, the truck and boats that are pressed against a wall or an edge now try the move at up to ±60° from their heading and slide along the first clear direction, turning slightly to follow it; if nothing is clear they bounce back. With W held at 25° into the water edge of the Vice Beach–Emerald Springs road, the car slid along the edge from 341 m to 684 m at full speed instead of stopping.
+- **Vehicles soft-locked at the map edge (bug 6).** The world ends at ±1100 with an invisible wall and no message. A vehicle that reaches it stays held against it at a crawl, and the plane can't climb below about 25 mph. A vehicle within 10 m of the edge and heading outward is now turned back towards the island, with the note "Edge of the map · turning back". With the plane parked at the west edge facing out and only W held, it turned round, took off and climbed to 115 when R was added.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
-Not covered by real-key runs in the time available: the last buoy of the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, Most wanted, the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
+Not covered by real-key runs in the time available: the last buoy of the boat run, Cloud base after the edge fix, the rest of sightseeing, the J tour, Most wanted, the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
+
+- The tutorial's "drive to the yellow marker" step uses a fixed marker at Vice Beach. A player who gets into a different car, such as the one at Grassrivers, is sent 475 m or more across the map for step 2.
 
 - When a job needs a boat or the plane and you are far away, the only hint is the distance. Walking or swimming 600–900 m there takes minutes. A note such as "drive a car closer first" would help.
 

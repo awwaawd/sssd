@@ -1015,7 +1015,11 @@ const cloudMat=new R.MeshLambertMaterial({color:0xf5f7f6});let clouds=0;scene.tr
 const tint=[[0xf5f7f6,0,0],[0xf6cdb6,.3,.35],[0x2c3550,1.15,1]];let shown=-1;
 const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene&&shown!==light){shown=light;const [cc,win,sh]=tint[light];cloudMat.color.setHex(cc);lit.emissiveIntensity=win;shop.emissiveIntensity=sh}base(s,c)};
 let wall={r:null,x:0,z:0,t:0};const base4=renderer.render.bind(renderer);
-renderer.render=(s,c)=>{if(s===scene&&ride&&elapsed>wall.t){const p=ride.g.position;if(wall.r===ride&&Math.hypot(p.x-wall.x,p.z-wall.z)<.004&&Math.abs(ride.speed)>3&&ride.kind!=='plane'){
+// The world ends at ±1100: a vehicle that reaches the edge heading outward is turned back towards the island.
+const edgeNote=document.createElement('div');edgeNote.style.cssText='position:absolute;left:50%;top:132px;transform:translateX(-50%);color:#ffe6a8;font:600 15px system-ui;text-shadow:0 1px 3px #000a';$('ui').append(edgeNote);
+renderer.render=(s,c)=>{if(s===scene&&ride){const p=ride.g.position,out=Math.sin(ride.a)*Math.sign(p.x)*(Math.abs(p.x)>1090)+Math.cos(ride.a)*Math.sign(p.z)*(Math.abs(p.z)>1090);
+ if(out>0){const dt=Math.min(Math.max(elapsed-wall.t,0),.05),want=Math.atan2(-p.x,-p.z);let d=want-ride.a;d=Math.atan2(Math.sin(d),Math.cos(d));ride.a+=Math.sign(d)*Math.min(Math.abs(d),2.4*dt+.02);ride.g.rotation.y=ride.a;edgeNote.textContent='Edge of the map · turning back'}else if(Math.abs(p.x)<1060&&Math.abs(p.z)<1060)edgeNote.textContent=''}
+ if(s===scene&&ride&&elapsed>wall.t){const p=ride.g.position;if(wall.r===ride&&Math.hypot(p.x-wall.x,p.z-wall.z)<.004&&Math.abs(ride.speed)>3&&ride.kind!=='plane'){
   // Slide along the wall or road edge: try the move on one axis at a time with the game's own rules, else bounce back.
   const dt=Math.min(elapsed-wall.t,.05),k=ride.kind,ok=(x,z)=>{const g=surface(x,z);return (k==='boat'?g<1.4:g>=1.4)&&!blocked(x,z,p.y,k==='boat'?1:.95)},step=Math.max(.3,Math.abs(ride.speed)*dt)*Math.sign(ride.speed);let slid=false;
   for(const d of [.26,-.26,.52,-.52,.79,-.79,1.05,-1.05]){const a=ride.a+d,x=p.x+Math.sin(a)*step,z=p.z+Math.cos(a)*step;if(ok(x,z)&&ok(p.x+Math.sin(a)*step*3,p.z+Math.cos(a)*step*3)){p.x=x;p.z=z;ride.a+=d*.25;ride.g.rotation.y=ride.a;ride.speed*=.9;slid=true;break}}
