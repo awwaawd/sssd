@@ -670,6 +670,7 @@ const AP=()=>window.ambientParts,stars=()=>AP()?.heat.level??0;
 // Remember the offence and bust counters when a job starts, so later changes can fail it.
 const watch=a=>{const h=AP()?.heat;if(!h)return null;if(a.t0===undefined){a.t0=elapsed;a.f0=h.fines}return h};
 const busted=a=>{const h=watch(a);return h&&h.fines>a.f0?'Busted · the police caught you':null};
+const cleanFrom=a=>{if(a.i<1){a.t0=undefined;return busted(a)}return clean(a)};
 const clean=a=>{const h=watch(a);return h&&h.lastHit>a.t0?'Job failed · you '+(h.why||'broke a road rule'):busted(a)};
 M.push({id:'getaway',cat:'Police',title:'Getaway',desc:'Earn a wanted star (crash into traffic, run a red light or knock someone down), then lose the police: stay over 150 m from the police car for 12 s. Getting busted fails the job.',need:'car',
  steps:[{x:0,z:0,r:0,any:true,cond:()=>stars()>=1,label:'Get a wanted star'},{x:0,z:0,r:0,any:true,cond:()=>stars()===0,label:'Lose the police (150 m away for 12 s)'}],fail:busted,limit:240,reward:250,from:0});
@@ -682,10 +683,10 @@ M.push({id:'red-light',cat:'Driving',title:'Wait for green',desc:'Drive to any t
  steps:[{x:0,z:0,r:0,any:true,label:'Stop before the line at a red light',cond:a=>{const A=AP();if(!A||Math.abs(ride.speed)>.5)return false;for(const q of A.signals){const g=signalAhead(q);if(g.facing&&g.lat<9&&g.along>22&&g.along<40&&A.lightAt(q.to,q.from)==='red'){a.sig=q;return true}}return false}},
   {x:0,z:0,r:0,any:true,label:'Go when the light turns green',cond:a=>{const g=signalAhead(a.sig);return AP().lightAt(a.sig.to,a.sig.from)==='green'&&g.along<22}}],fail:a=>{if(a.i===1&&a.sig&&ride){const g=signalAhead(a.sig);if(g.lat>14||g.along>70||!g.facing&&g.along>22){a.i=0;a.sig=null;shout('You left the light · stop at a red one again','#f5d76e')}}return clean(a)},limit:180,reward:120,from:0});
 M.push({id:'driving-test',cat:'Driving',title:'Driving test',desc:'Drive from Emerald Springs to Vice Beach through every checkpoint. Running a red light, crashing into traffic or hitting a pedestrian fails the test.',need:'car',
- steps:roadRoute([3,0]),fail:clean,limit:Math.round(len(roadRoute([3,0]))/14+60),reward:220,from:3});
+ steps:roadRoute([3,0]),fail:cleanFrom,limit:Math.round(len(roadRoute([3,0]))/14+60),reward:220,from:3});
 for(const [a,b,who] of [[0,5,'a nervous film producer'],[2,3,'a judge on the way to court']]){
  const steps=[{x:pads[a][0]+6,z:pads[a][1],r:12,stop:true,label:'Pick up '+who+' in '+name(a)},{x:pads[b][0]+6,z:pads[b][1],r:12,stop:true,label:'Drop off in '+name(b)}];
- M.push({id:'vip-'+a+'-'+b,cat:'Taxi',title:'VIP: '+name(a)+' → '+name(b),desc:'Drive '+who+' to '+name(b)+'. They pay well but cancel the ride if you run a red light, crash or hit anyone.',need:'car',steps,fail:clean,limit:Math.round(len([{x:pads[a][0],z:pads[a][1]},...path(a,b).map(i=>({x:pads[i][0],z:pads[i][1]}))])/11+70),reward:380,from:a})}
+ M.push({id:'vip-'+a+'-'+b,cat:'Taxi',title:'VIP: '+name(a)+' → '+name(b),desc:'Drive '+who+' to '+name(b)+'. They pay well but cancel the ride if you run a red light, crash or hit anyone once they are aboard.',need:'car',steps,fail:cleanFrom,limit:Math.round(len([{x:pads[a][0],z:pads[a][1]},...path(a,b).map(i=>({x:pads[i][0],z:pads[i][1]}))])/11+70),reward:380,from:a})}
 // Tutorial shown on first run.
 const tutorial={id:'tutorial',cat:'Start',title:'Getting started',desc:'Learn to drive and find work.',need:'',steps:[{x:0,z:0,r:0,any:true,cond:()=>{if(ride?.kind!=='car')return false;const p=ride.g.position;let i=0,d=1e9;pads.forEach((q,k)=>{const e=Math.hypot(q[0]-p.x,q[1]-p.z);if(e<d){d=e;i=k}});const j=links.find(l=>l.includes(i)).find(k=>k!==i),[x,z]=at(i,j,.14);Object.assign(tutorial.steps[1],{x,z});return true},label:'Walk to the red car (W/A/S/D) and press E to get in'},{...(([x,z])=>({x,z}))(at(0,3,.14)),r:14,label:'Drive to the yellow marker: W accelerates, A/D steer, Space brakes'},{x:0,z:0,r:0,any:true,cond:()=>board.open,label:'Press O to open the job board'}],limit:0,reward:50};
 // HUD: objective panel, cash, and the job board.
@@ -825,8 +826,9 @@ function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if
    // hitting you from behind just pushes the two apart.
    const sg=Math.sign(ride.speed)||1,ahead=((x-me.x)*Math.sin(ride.a)+(z-me.z)*Math.cos(ride.a))*sg>Math.hypot(me.x-x,me.z-z)*.5;if(ahead){if(Math.abs(ride.speed)>6)raise('crashed into traffic');ride.speed*=-.3}const k=1/(Math.hypot(me.x-x,me.z-z)||1);me.x+=(me.x-x)*k*.6;me.z+=(me.z-z)*k*.6}}
  // Running a red light in a car adds a star: crossing a stop line toward a red signal at more than about 9 mph.
- if(inCar&&Math.abs(ride.speed)>4){const sg=Math.sign(ride.speed),hx=Math.sin(ride.a)*sg,hz=Math.cos(ride.a)*sg;signals.forEach(q=>{const A=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L,rx=B[0]-me.x,rz=B[1]-me.z,along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx);
-  const on=lat<9&&along>0&&along<L&&hx*dx+hz*dz>.5;if(on&&q.prev>STOP&&along<=STOP&&lightAt(q.to,q.from)==='red'){heat.lastHit=-9;raise('ran a red light')}q.prev=on?along:undefined})}else signals.forEach(q=>q.prev=undefined);
+ if(inCar&&Math.abs(ride.speed)>4){const sg=Math.sign(ride.speed),hx=Math.sin(ride.a)*sg,hz=Math.cos(ride.a)*sg;// Where two roads into a junction overlap, only the road whose centre line the car is closest to counts.
+  let pick=null,best=1e9;const g=signals.map(q=>{const A=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L,rx=B[0]-me.x,rz=B[1]-me.z,along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx),on=lat<9&&along>0&&along<L&&hx*dx+hz*dz>.5;if(on&&lat<best){best=lat;pick=q}return along});
+  signals.forEach((q,k)=>{const along=g[k];if(q===pick&&q.prev>STOP&&along<=STOP&&lightAt(q.to,q.from)==='red'){heat.lastHit=-9;raise('ran a red light')}q.prev=q===pick?along:undefined})}else signals.forEach(q=>q.prev=undefined);
  if(lampMesh){signals.forEach((q,k)=>{const st=lightAt(q.to,q.from);for(let n=0;n<3;n++)lampMesh.setColorAt(k*3+n,tmpC.setHex(lampOn[st][n]))});lampMesh.instanceColor.needsUpdate=true}
  for(const p of peds){const m=p.mesh,pos=m.position;
   if(p.down>0){p.down-=dt;if(p.down<=0){const [x,z]=freeSpot(p.pad);pos.set(x,surface(x,z),z);m.rotation.set(0,0,0);p.tx=x;p.tz=z}continue}

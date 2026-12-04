@@ -13,8 +13,9 @@ function route(tx,tz,mode){const p=pos();if(mode!=='car'||clear(p.x,p.z,tx,tz,mo
 function hazard(p,h,sp){const A=window.ambientParts;if(!A)return null;const fx=Math.sin(h),fz=Math.cos(h);
  for(const t of A.traffic){const rx=t.mesh.position.x-p.x,rz=t.mesh.position.z-p.z,ah=rx*fx+rz*fz,lat=Math.abs(rx*fz-rz*fx);if(ah>0&&ah<8+sp*.6&&lat<3.4)return 'traffic'}
  for(const t of A.peds){if(t.down>0)continue;const rx=t.mesh.position.x-p.x,rz=t.mesh.position.z-p.z,ah=rx*fx+rz*fz,lat=Math.abs(rx*fz-rz*fx);if(ah>0&&ah<6+sp*.5&&lat<2.5)return 'ped'}
- for(const q of A.signals){const P=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-P[0],B[1]-P[1]),dx=(B[0]-P[0])/L,dz=(B[1]-P[1])/L,rx=B[0]-p.x,rz=B[1]-p.z,along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx);
-  if(lat<9&&fx*dx+fz*dz>.6&&along>22&&along<22+6+sp*.9){const st=A.lightAt(q.to,q.from);if(st==='red'||st==='amber'&&along-22>sp*.5)return 'light-'+st}}return null}
+ let pick=null,bl=1e9;for(const q of A.signals){const P=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-P[0],B[1]-P[1]),dx=(B[0]-P[0])/L,dz=(B[1]-P[1])/L,rx=B[0]-p.x,rz=B[1]-p.z,along=rx*dx+rz*dz,lat=Math.abs(rx*dz-rz*dx);
+  if(lat<9&&fx*dx+fz*dz>.6&&along>22&&along<22+6+sp*.9&&lat<bl){bl=lat;pick=[q,along]}}
+ if(pick){const [q,along]=pick,st=A.lightAt(q.to,q.from);if(st==='red'||st==='amber'&&along-22>sp*.5)return 'light-'+st}return null}
 function drive(tx,tz,o={}){const p=pos(),mode=o.mode||(ride?(ride.kind==='boat'?'boat':ride.kind==='plane'?'plane':'car'):'foot'),key=mode+Math.round(tx)+','+Math.round(tz);
  if(planKey!==key){plan=route(tx,tz,mode==='plane'?'boat':mode);planKey=key;segA=[p.x,p.z]}
  while(plan.length>1&&Math.hypot(plan[0][0]-p.x,plan[0][1]-p.z)<14){segA=plan.shift()}

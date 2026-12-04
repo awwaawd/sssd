@@ -128,6 +128,11 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Wait for green (fifth session) | Failed with "you ran a red light": the driver was held up by traffic, reversed to get free and backed over a stop line on red. The game counting that is reasonable |
 | Race: Coastal Sprint (fifth session) | Out of time: the driver wandered off the route at the east edge of Vice Beach |
 | Most wanted (fifth session) | Reached three stars again; the driver then caught on a pad corner while fleeing in a straight line |
+| Wait for green (sixth session) | Passed, $120: stopped before the line on red, waited, went on green with no star |
+| Taxi VCIA → Mount Kalaga (sixth session) | Passed, $283 |
+| VIP Grassrivers → Emerald Springs (sixth session) | Failed 12 s in with "you crashed into traffic" while still driving to the pickup, before the judge was aboard (bug 12) |
+| Courier: Fort and port (sixth session) | Ran out of time: the car spent about 2.5 minutes wedged in the inside corner where the Mount Kalaga pad, the water and the road meet, at (−1, −325). The driver reversed and drove back in each time; a player would turn while reversing |
+| Race: Fort Dash, second run (sixth session) | The driver waited indefinitely at the Mount Kalaga junction because two roads' signals overlap there (bug 13) |
 
 Bugs found and fixed:
 
@@ -140,12 +145,15 @@ Bugs found and fixed:
 - **Boat route crossed land.** In the Keys harbour run, buoy 7 sat on the far side of Shoeless Keys from buoy 6, and the buoy 5 → 6 leg also clipped land. The buoys are now placed so every leg is open water, and the run ends "Back to the marina" round the north side.
 - **Tutorial marker on the far side of the map.** Step 2 always pointed at the road out of Vice Beach, even after you got into the Grassrivers car (475 m or more away). It now points at the road out of whichever district your car is in (75 m away in the Grassrivers check).
 - **No hint when the job's vehicle is far away.** When the boat or plane a job needs is more than 250 m away and you're not in a car, the objective now adds "Tip: take a car most of the way, then walk."
+- **VIP fares and the driving test failed before they began (bug 12).** A bump on the way to the VIP pickup, or before the driving test's first checkpoint, failed the job. Offences now count only once the passenger is aboard or the test has started. Checked: a crash before pickup was ignored, and a crash after pickup failed the fare with "Job failed · you crashed into traffic".
+- **Red-light stars from the wrong road (bug 13).** The roads into Mount Kalaga from Emerald Springs and from VCIA meet at a narrow angle and overlap 22 m from the centre, so a car there counted as being on both roads. Their lights alternate, so a player crossing on green could get a star from the other road's red. Only the road whose centre line the car is closest to now counts. Checked: crossing on the green VCIA road added no star, and crossing on the red Emerald Springs road still did.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
 Not covered by real-key runs in the time available: the rest of sightseeing, the full J tour and Most wanted (both started, not finished), the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
 
+- Inside corners where a district pad meets the water next to a road, as at the Mount Kalaga pad's corner (−1, −325), can trap a car until you reverse and turn.
 - At busy district centres, traffic can still hold you up for a few seconds when cars and the player wait on each other.
 
 
