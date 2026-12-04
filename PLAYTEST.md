@@ -91,3 +91,31 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
   - A traffic car stuck behind the player on foot waited 3 s, pulled out, passed 6.5 m away and was back in its lane after 6.9 s. Crossing a stop line on red added a star right at the line, and crossing on amber didn't.
   - The police car spawned 108 m away and closed to 30 m in 4 s. Parking next to it busted the player and fined $50. Holding the player 400 m away lost the police after 12 s.
 - **Not tested with real keys:** all of the above, because of the frame rate here.
+
+## Real-key playtest (added 2026-12-04)
+
+This round used real keyboard and mouse events sent through DevTools (`Input.dispatchKeyEvent`, `Input.dispatchMouseEvent`), with no teleporting. A small driver script read the game state and chose which keys to hold: it follows the road between district centres, stops for red lights, traffic and pedestrians, walks to vehicles and presses E, opens the board with O, and clicks Start. To get a drivable frame rate in software WebGL, the test browser ran at 200×125 with shadows off and a 260 m draw distance. That gave about 6 fps, so game time ran at about a third of real time. Each game step is still capped at 0.05 s, so the driving physics were the same as normal.
+
+| Job | Result with real keys |
+| --- | --- |
+| Getting started (tutorial) | Passed: walked to the car, E, drove to the marker, O. Paid $50 |
+| Taxi Vice Beach → Emerald Springs | Passed, paid $260. The car picked up a wanted star on the way and was busted ($50 fine); the fare carried on |
+| Courier: Beach parcels | Failed (out of time) because of a bug found here: the car stuck on a sign post in the road (fixed below) |
+| Race: Fort Dash | Failed at first because of a bug found here: the clock started 662 m from the start (fixed below). Rerun after the fix: passed, paid $207 |
+| Wait for green | First step passed (stopped at a red). The bot then drove off the wrong way, which exposed a dead end (fixed below) |
+| Taxi Vice Beach → Shoeless Keys (after the fixes) | Passed, paid $229, driving past the spot where the sign post used to block the road |
+| Seashell | One picked up while driving; paid $25 |
+
+Bugs found and fixed:
+
+- **Sign posts in the road.** Three of the six district signs (Shoeless Keys, Grassrivers and Emerald Springs) stood with a post in a road lane. Each post has a collision box, so a car that touched one stopped dead in the middle of the road. This bug is in the base build. Those signs, with their posts and collision boxes, now move to the nearest clear spot beside the road at load, and the sightseeing markers follow them.
+- **Timed jobs started the clock straight away.** Races, taxis, couriers, the driving test and VIP fares started timing when you accepted the job, even from the other side of the map. Fort Dash gave 19 s with the start 662 m away. The clock now starts at the first marker, and the timer says "Clock starts at the first marker" until then. Challenges whose first step is the task itself (top speed, climb) still time from the start.
+- **Cars stuck to walls with a phantom speed.** Driving into a building held the car against it, with the speedometer showing about 21 mph while the car stood still. A car that is pressed against something now bounces back.
+- **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
+
+Not covered by real-key runs in the time available: the boat run, the flight and Cloud base (plane), the quarry haul, sightseeing on foot, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
+
+Polish notes from watching the runs (not changed):
+
+- Traffic and the player can wait on each other at a district centre for a few seconds until the traffic car pulls round.
+- The wanted level can rise during ordinary jobs from small bumps with traffic, and a bust doesn't affect the job you're on.

@@ -567,6 +567,14 @@ if(wm.uniforms&&ws.endsWith(end)){Object.assign(wm.uniforms,{rTop:{value:new R.C
  vec3 sky=mix(rHor,rTop,smoothstep(0.,.55,Rf.y));col=mix(col,sky,clamp(F,0.,1.)*.72);
  float sp=max(dot(Rf,rSun),0.);col+=rGlint*(pow(sp,380.)*2.6+pow(sp,40.)*.12)*(1.-haze);
  gl_FragColor=vec4(col,1.);}`;wm.needsUpdate=true}
+// District signs: three of the six stand with a post in a road lane, where the post's collision box stops cars dead.
+// Move each such sign (panel, back panel, posts and their collision boxes) to the nearest spot clear of roads.
+window.signSpots=regions.map(([n,x,z],i)=>{const sx=x+29,sz=z-35,onRoad=(cx,cz)=>[-6,6].some(d=>surface(cx+d,cz)>2),bad=(cx,cz)=>[-6,6].some(d=>surface(cx+d,cz)>2||surface(cx+d,cz)<1.4||blocked(cx+d,cz,1.5,.8));
+ if(!onRoad(sx,sz))return [sx,sz];let to=null;for(let r=4;r<60&&!to;r+=2)for(let a=0;a<6.28;a+=.39){const cx=sx+Math.cos(a)*r,cz=sz+Math.sin(a)*r;if(!bad(cx,cz)&&[-6,0,6].every(d=>surface(cx+d,cz+1.5)<=2&&surface(cx+d,cz-1.5)<=2)){to=[cx,cz];break}}
+ if(!to)return [sx,sz];const dx=to[0]-sx,dz=to[1]-sz,near=(o,px,pz)=>Math.abs(o.position.x-px)<.01&&Math.abs(o.position.z-pz)<.1;
+ for(const o of [...scene.children])if(o.isMesh&&(near(o,sx,sz+.025)||near(o,sx,sz-.025)||(near(o,sx-6,sz)||near(o,sx+6,sz))&&o.material?.color?.getHex()===0x667475)){o.position.x+=dx;o.position.z+=dz}
+ for(const b of solids)if(Math.abs((b.min.z+b.max.z)/2-sz)<.05&&[-6,6].some(d=>Math.abs((b.min.x+b.max.x)/2-(sx+d))<.05))b.translate(new THREE.Vector3(dx,0,dz));
+ return to});
 // Static batching: after a few frames, merge every mesh that has not moved into one draw call per material.
 const dynamicRoots=new Set([player,marker,train,wake,...vehicles.map(v=>v.g),...critters.map(c=>c.a)]),cache=new Set(materials.values()),noop=R.Material.prototype.onBeforeCompile;
 function candidate(o){if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.visible)return false;const m=o.material;if(Array.isArray(m)||!(m.isMeshStandardMaterial)||m.transparent||m.map||m.onBeforeCompile!==noop||m.alphaTest)return false;const g=o.geometry;if(!g.attributes.position||!g.attributes.normal||g.morphAttributes.position)return false;for(let p=o;p;p=p.parent){if(dynamicRoots.has(p)||!p.visible&&p!==o)return false;if(p===scene)return true}return false}
@@ -650,7 +658,7 @@ if(boatPts.length>2)M.push({id:'boat',cat:'Water',title:'Keys harbour run',desc:
 // Flight: rings in the air, then land back on the VCIA runway.
 M.push({id:'flight',cat:'Air',title:'Coastal flight',desc:'Take off from VCIA, fly through every ring (R climb, F descend), then land on the runway and stop.',need:'plane',steps:[[-380,-94,22],[-220,-40,40],[-40,40,55],[200,120,55],[380,150,40],[120,-150,50],[-250,-110,30]].map(([x,z,y],i)=>({x,z,y,r:14,label:'Ring '+(i+1)+' of 7'})).concat([{x:-468,z:-94,r:30,stop:true,land:true,label:'Land on the VCIA runway and stop'}]),limit:260,reward:500,from:4});
 // Sightseeing on foot: walk to each district sign.
-M.push({id:'sights',cat:'Explore',title:'District sightseeing',desc:'On foot, visit the sign in every district. Use X to recover to a district centre if you get stuck.',need:'foot',steps:regions.map(([n,x,z])=>({...free(x+29,z-31,.5),r:7,label:'Walk to the '+n+' sign'})),limit:0,reward:250,from:0});
+M.push({id:'sights',cat:'Explore',title:'District sightseeing',desc:'On foot, visit the sign in every district. Use X to recover to a district centre if you get stuck.',need:'foot',steps:regions.map(([n,x,z],i)=>({...free((window.signSpots?.[i]?.[0]??x+29),(window.signSpots?.[i]?.[1]??z-35)+4,.5),r:7,label:'Walk to the '+n+' sign'})),limit:0,reward:250,from:0});
 // Stunts and challenges.
 M.push({id:'speed',cat:'Challenge',title:'Top speed',desc:'In a car, reach 110 mph. The long coast roads work best.',need:'car',steps:[{x:0,z:0,r:0,any:true,cond:()=>Math.abs(ride.speed)*2.24>=110,label:'Reach 110 mph'}],limit:90,reward:150,from:0});
 M.push({id:'brake',cat:'Challenge',title:'Emergency stop',desc:'Get above 90 mph, then stop inside the marker in Emerald Springs.',need:'car',steps:[{x:0,z:0,r:0,any:true,cond:()=>Math.abs(ride.speed)*2.24>=90,label:'Get above 90 mph'},{x:pads[3][0],z:pads[3][1],r:14,stop:true,label:'Stop inside the Emerald Springs marker'}],limit:150,reward:180,from:3});
@@ -671,7 +679,7 @@ function signalAhead(q){const me=ride.g.position,P=pads[q.from],B=pads[q.to],L=M
  return {along:rx*dx+rz*dz,lat:Math.abs(rx*dz-rz*dx),facing:Math.sin(ride.a)*dx+Math.cos(ride.a)*dz>.5}}
 M.push({id:'red-light',cat:'Driving',title:'Wait for green',desc:'Drive to any traffic light while it is red and stop before the line, then go when it turns green. Each road into a district centre has a light 22 m before the junction.',need:'car',
  steps:[{x:0,z:0,r:0,any:true,label:'Stop before the line at a red light',cond:a=>{const A=AP();if(!A||Math.abs(ride.speed)>.5)return false;for(const q of A.signals){const g=signalAhead(q);if(g.facing&&g.lat<9&&g.along>22&&g.along<40&&A.lightAt(q.to,q.from)==='red'){a.sig=q;return true}}return false}},
-  {x:0,z:0,r:0,any:true,label:'Go when the light turns green',cond:a=>{const g=signalAhead(a.sig);return AP().lightAt(a.sig.to,a.sig.from)==='green'&&g.along<22}}],fail:clean,limit:180,reward:120,from:0});
+  {x:0,z:0,r:0,any:true,label:'Go when the light turns green',cond:a=>{const g=signalAhead(a.sig);return AP().lightAt(a.sig.to,a.sig.from)==='green'&&g.along<22}}],fail:a=>{if(a.i===1&&a.sig&&ride){const g=signalAhead(a.sig);if(g.lat>14||g.along>70||!g.facing&&g.along>22){a.i=0;a.sig=null;shout('You left the light · stop at a red one again','#f5d76e')}}return clean(a)},limit:180,reward:120,from:0});
 M.push({id:'driving-test',cat:'Driving',title:'Driving test',desc:'Drive from Emerald Springs to Vice Beach through every checkpoint. Running a red light, crashing into traffic or hitting a pedestrian fails the test.',need:'car',
  steps:roadRoute([3,0]),fail:clean,limit:Math.round(len(roadRoute([3,0]))/14+60),reward:220,from:3});
 for(const [a,b,who] of [[0,5,'a nervous film producer'],[2,3,'a judge on the way to court']]){
@@ -711,7 +719,7 @@ function tick(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;co
  if(!active){obj.innerHTML='';const b=document.createElement('b');b.textContent='Free roam';const s=document.createElement('div');s.textContent='O · Job board ('+Object.keys(save.done).length+'/'+M.length+' done) · J · District tour · Seashells '+save.shells.length+'/'+shells.length;obj.append(b,s);return}
  const a=active,m=a.m,st=m.steps[a.i];obj.replaceChildren();const head=document.createElement('b');head.textContent=m.cat+' · '+m.title;const tm=document.createElement('span');tm.className='t';obj.append(tm,head);const line=document.createElement('div');obj.append(line);
  if(!needOk(m.need)){line.textContent=needText(m.need)+' to continue.';const v=m.need&&m.need!=='foot'?nearestVehicle(m.need):null;vehBlip.visible=!!v;if(v){vehBlip.position.set(v.g.position.x,v.g.position.y+6+Math.sin(elapsed*3)*.4,v.g.position.z);line.textContent+=' Nearest: '+Math.round(v.g.position.distanceTo(p))+' m (yellow arrow).';target=v.g.position}else target=null;beam.visible=gring.visible=aring.visible=false;tm.textContent=m.limit?fmt(m.limit-a.t):'';return}
- vehBlip.visible=false;a.started=true;a.t+=dt;if(m.limit){tm.textContent=fmt(m.limit-a.t);if(a.t>m.limit){finish(false,'Out of time · '+m.title);return}}
+ vehBlip.visible=false;a.started=true;const clock=a.i>0||!!m.steps[0].any;if(clock)a.t+=dt;if(m.limit){tm.textContent=clock?fmt(m.limit-a.t):'Clock starts at the first marker';if(a.t>m.limit){finish(false,'Out of time · '+m.title);return}}
  if(m.fail){const f=m.fail(a);if(f){finish(false,f);return}}
  const dist=Math.hypot(p.x-st.x,p.z-st.z),speed=ride?Math.abs(ride.speed):0;line.textContent=st.label+(st.any?'':' · '+Math.round(dist)+' m')+' ('+(a.i+1)+'/'+m.steps.length+')';
  if(st.any){beam.visible=gring.visible=aring.visible=false;target=null}else{target=new V(st.x,st.y??p.y,st.z);const air=st.y!==undefined;beam.visible=gring.visible=!air;aring.visible=air;if(air){aring.position.set(st.x,st.y,st.z);aring.scale.setScalar(st.r);const nx=m.steps[a.i+1]||st;aring.lookAt(nx.x,nx.y??st.y,nx.z)}else{const gy=Math.max(surface(st.x,st.z),-1.9);beam.position.set(st.x,gy+30,st.z);beam.scale.set(st.r*.9,1,st.r*.9);gring.position.set(st.x,gy+.25,st.z);gring.scale.setScalar(st.r);beamMat.opacity=.2+.08*Math.sin(elapsed*4)}}
@@ -1006,6 +1014,8 @@ const detailMeshes=flush();
 const cloudMat=new R.MeshLambertMaterial({color:0xf5f7f6});let clouds=0;scene.traverse(o=>{if(o.isMesh&&o.geometry===cloudGeo&&o.position.y>100){o.material=cloudMat;clouds++}});
 const tint=[[0xf5f7f6,0,0],[0xf6cdb6,.3,.35],[0x2c3550,1.15,1]];let shown=-1;
 const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene&&shown!==light){shown=light;const [cc,win,sh]=tint[light];cloudMat.color.setHex(cc);lit.emissiveIntensity=win;shop.emissiveIntensity=sh}base(s,c)};
+let wall={r:null,x:0,z:0,t:0};const base4=renderer.render.bind(renderer);
+renderer.render=(s,c)=>{if(s===scene&&ride&&elapsed>wall.t){const p=ride.g.position;if(wall.r===ride&&Math.hypot(p.x-wall.x,p.z-wall.z)<.004&&Math.abs(ride.speed)>3)ride.speed*=-.3;wall={r:ride,x:p.x,z:p.z,t:elapsed}}base4(s,c)};
 window.buildingDetail={buildings:n,clouds,meshes:detailMeshes};
 })();
 </script>
