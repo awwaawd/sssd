@@ -105,6 +105,8 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Wait for green | First step passed (stopped at a red). The bot then drove off the wrong way, which exposed a dead end (fixed below) |
 | Taxi Vice Beach → Shoeless Keys (after the fixes) | Passed, paid $229, driving past the spot where the sign post used to block the road |
 | Seashell | One picked up while driving; paid $25 |
+| District sightseeing (second session) | First two signs reached on foot with real W/A/D, including the moved Shoeless Keys sign. Stopped by the test's 4-minute cap on the long walk to Grassrivers, not by a bug |
+| Quarry haul (second session) | Passed, $420: walked to the dump truck, E, loaded at the quarry face, stopped at the port and pressed G |
 
 Bugs found and fixed:
 
@@ -113,7 +115,7 @@ Bugs found and fixed:
 - **Cars stuck to walls with a phantom speed.** Driving into a building held the car against it, with the speedometer showing about 21 mph while the car stood still. A car that is pressed against something now bounces back.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
-Not covered by real-key runs in the time available: the boat run, the flight and Cloud base (plane), the quarry haul, sightseeing on foot, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
+Not covered by real-key runs in the time available: the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
 
