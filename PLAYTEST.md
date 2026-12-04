@@ -108,12 +108,17 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | District sightseeing (second session) | First two signs reached on foot with real W/A/D, including the moved Shoeless Keys sign. Stopped by the test's 4-minute cap on the long walk to Grassrivers, not by a bug |
 | Quarry haul (second session) | Passed, $420: walked to the dump truck, E, loaded at the quarry face, stopped at the port and pressed G |
 | Keys harbour run (second session) | Reached buoy 6 of 7 in the boat with real keys. It caught on the island shore on the way to buoy 7 when the 4-minute test cap ended the run; the route to buoy 7 needs a check for a clear water line |
+| Top speed (second session) | Passed, $150 |
+| Emergency stop (second session) | Passed, $180: above 90 mph, then stopped inside the Emerald Springs marker, waiting at red lights on the way |
+| Getaway (second session) | Got the star, then the car pinned against the road edge over water while fleeing (bug 5). Not rerun |
+| Coastal flight (second session) | Not reached: the 4-minute test cap ran out while walking and swimming about 900 m to the plane |
 
 Bugs found and fixed:
 
 - **Sign posts in the road.** Three of the six district signs (Shoeless Keys, Grassrivers and Emerald Springs) stood with a post in a road lane. Each post has a collision box, so a car that touched one stopped dead in the middle of the road. This bug is in the base build. Those signs, with their posts and collision boxes, now move to the nearest clear spot beside the road at load, and the sightseeing markers follow them.
 - **Timed jobs started the clock straight away.** Races, taxis, couriers, the driving test and VIP fares started timing when you accepted the job, even from the other side of the map. Fort Dash gave 19 s with the start 662 m away. The clock now starts at the first marker, and the timer says "Clock starts at the first marker" until then. Challenges whose first step is the task itself (top speed, climb) still time from the start.
 - **Cars stuck to walls with a phantom speed.** Driving into a building held the car against it, with the speedometer showing about 21 mph while the car stood still. A car that is pressed against something now bounces back.
+- **Cars stopped dead at road edges (bug 5).** In the base build, a car whose next step would leave solid ground (a road edge over water, a shoreline) simply doesn't move, and holding W keeps a phantom speed. Cars, the truck and boats that are pressed against a wall or an edge now try the move at up to ±60° from their heading and slide along the first clear direction, turning slightly to follow it; if nothing is clear they bounce back. With W held at 25° into the water edge of the Vice Beach–Emerald Springs road, the car slid along the edge from 341 m to 684 m at full speed instead of stopping.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
 Not covered by real-key runs in the time available: the last buoy of the boat run, the flight and Cloud base (plane), the rest of sightseeing, the J tour, top speed, emergency stop, Getaway, Most wanted, the driving test and the VIP fares. Those were covered only by the earlier scripted checks.
