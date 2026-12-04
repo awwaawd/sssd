@@ -725,25 +725,80 @@ function build(){built=true;const src=vehicles.find(v=>v.kind==='car').g,paint=s
  const colors=[0xd8d4c8,0x2b4c7e,0x8a1f24,0x1f1f22,0xc7a23b,0x4f7d5a,0x9aa3ab,0xe07b39,0x6a3d7a,0x3c8fb0];
  for(let k=0;k<10;k++){const [a,b]=links[k%links.length],mesh=new R.Mesh(bake(src,mt=>mt===paint?new R.Color(colors[k]):null),lifeMat);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);traffic.push({mesh,from:k%2?a:b,to:k%2?b:a,s:(k*37)%100,speed:8,max:12+(k%4)*2.5})}
  const shirts=[0x3f7fbf,0xe9d8a6,0xd1495b,0x2a9d8f,0xf4a261,0x8d99ae,0xffffff,0x6d597a],shorts=[0x264653,0x3d405b,0x7f5539,0x2b2d42,0x8a1c1c];
- for(let k=0;k<16;k++){const i=k%6,[x,z]=freeSpot(i),shirt=shirts[k%shirts.length],short=shorts[k%shorts.length];const mesh=new R.Mesh(bake(player,mt=>{const h=mt.color.getHex();return h===0xe8e5dc?new R.Color(shirt):h===0xb84142?new R.Color(short):null}),lifeMat);mesh.castShadow=true;scene.add(mesh);mesh.position.set(x,surface(x,z),z);peds.push({mesh,pad:i,tx:x,tz:z,wait:lr()*3,speed:1.3+lr()*.7,dodge:0})}}
-const fwd=new V(),rel=new V();
-function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if(!dt)return;const me=ride?ride.g.position:player.position;
- for(const c of traffic){const A=pads[c.from],B=pads[c.to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L,lane=3.8;
-  // Brake for the player and for other cars ahead in the same lane.
-  let clear=true;fwd.set(dx,0,dz);const pos=c.mesh.position;for(const o of [me,...traffic.filter(t=>t!==c).map(t=>t.mesh.position)]){rel.subVectors(o,pos);rel.y=0;const ahead=rel.dot(fwd),side=Math.abs(rel.x*dz-rel.z*dx);if(ahead>0&&ahead<11&&side<3.2){clear=false;break}}
-  c.speed+=((clear?c.max:0)-c.speed)*Math.min(1,dt*(clear?1.2:5));c.s+=c.speed*dt;
-  if(c.s>=L){c.s=0;const next=neighbours(c.to).filter(n=>n!==c.from);const nf=c.to;c.to=next.length?next[Math.floor(lr()*next.length)]:c.from;c.from=nf;continue}
-  const x=A[0]+dx*c.s-dz*lane,z=A[1]+dz*c.s+dx*lane;pos.set(x,surface(x,z),z);const yaw=Math.atan2(dx,dz);let d=yaw-c.mesh.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));c.mesh.rotation.y+=d*Math.min(1,dt*6);
-  // Bumping a car with the player's vehicle knocks it back.
-  if(ride&&ride.kind!=='plane'&&ride.kind!=='boat'&&Math.hypot(me.x-x,me.z-z)<3.4){ride.speed*=-.3;const k=1/(Math.hypot(me.x-x,me.z-z)||1);me.x+=(me.x-x)*k*.6;me.z+=(me.z-z)*k*.6}}
+ for(let k=0;k<16;k++){const i=k%6,[x,z]=freeSpot(i),shirt=shirts[k%shirts.length],short=shorts[k%shorts.length];const mesh=new R.Mesh(bake(player,mt=>{const h=mt.color.getHex();return h===0xe8e5dc?new R.Color(shirt):h===0xb84142?new R.Color(short):null}),lifeMat);mesh.castShadow=true;scene.add(mesh);mesh.position.set(x,surface(x,z),z);peds.push({mesh,pad:i,tx:x,tz:z,wait:lr()*3,speed:1.3+lr()*.7,dodge:0,down:0})}
+ lampMesh=buildSignals();cop=buildCop(src,paint)}
+// Traffic lights: every road that enters a district centre gets a signal. Roads at each junction alternate in
+// two groups (14 s green, 2 s amber each), offset per junction so the island never switches all at once.
+const STOP=22,TURN=14,LANE=3.8,signals=[];
+function lightAt(pad,from){const g=neighbours(pad).indexOf(from)%2,ph=(elapsed+pad*5)%32,mine=g?ph-16:ph;return mine>=0&&mine<14?'green':mine>=14&&mine<16?'amber':'red'}
+function buildSignals(){const g=new R.Group(),pole=new R.Mesh(new R.CylinderGeometry(.14,.18,6.4,8),new R.MeshStandardMaterial({color:0x2c3134})),arm=new R.Mesh(new R.BoxGeometry(6.2,.18,.18),pole.material),head=new R.Mesh(new R.BoxGeometry(.7,1.9,.6),new R.MeshStandardMaterial({color:0x15181a}));
+ pole.position.y=3.2;arm.position.set(3.1,6.2,0);head.position.set(5.6,5.6,0);g.add(pole,arm,head);
+ for(const [i,j] of links)for(const [to,from] of [[i,j],[j,i]])signals.push({to,from});
+ const poles=new R.InstancedMesh(bake(g),lifeMat,signals.length),lamps=new R.InstancedMesh(new R.SphereGeometry(.26,10,8),new R.MeshBasicMaterial({toneMapped:false}),signals.length*3),o=new R.Object3D();
+ signals.forEach((q,k)=>{const A=pads[q.from],B=pads[q.to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L,x=B[0]-dx*STOP-dz*10.5,z=B[1]-dz*STOP+dx*10.5;
+  o.position.set(x,surface(x,z)-.6,z);o.rotation.set(0,Math.atan2(dx,dz),0);o.scale.set(1,1,1);o.updateMatrix();poles.setMatrixAt(k,o.matrix);q.m=o.matrix.clone();
+  for(let n=0;n<3;n++){const l=new V(5.6,6.2-n*.6,-.34).applyMatrix4(q.m);o.position.copy(l);o.updateMatrix();lamps.setMatrixAt(k*3+n,o.matrix);lamps.setColorAt(k*3+n,new R.Color(0x111111))}});
+ poles.castShadow=true;scene.add(poles,lamps);return lamps}
+const lampOn={red:[0xff2a1a,0x1a0d0b,0x0b140d],amber:[0x1a0d0b,0xffb21a,0x0b140d],green:[0x1a0d0b,0x1a140b,0x2bff6a]},tmpC=new R.Color();let lampMesh=null;
+// Quadratic curve through a junction from the incoming lane to the outgoing lane.
+function laneAt(from,to,s){const A=pads[from],B=pads[to],L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dz=(B[1]-A[1])/L;return {L,dx,dz,x:A[0]+dx*s-dz*LANE,z:A[1]+dz*s+dx*LANE}}
+function startTurn(c){const nf=c.to,next=neighbours(nf).filter(n=>n!==c.from),to=next.length?next[Math.floor(lr()*next.length)]:c.from,a=laneAt(c.from,nf,c.s),e=laneAt(nf,to,TURN),B=pads[nf];
+ const p1=[B[0]+(-a.dz-e.dz)*LANE*.5,B[1]+(a.dx+e.dx)*LANE*.5],pts=[[a.x,a.z],p1,[e.x,e.z]];let len=0,px=a.x,pz=a.z;for(let i=1;i<=8;i++){const [x,z]=bez(pts,i/8);len+=Math.hypot(x-px,z-pz);px=x;pz=z}
+ c.turn={pts,len,t:0,from:nf,to}}
+const bez=(p,t)=>{const u=1-t;return [u*u*p[0][0]+2*u*t*p[1][0]+t*t*p[2][0],u*u*p[0][1]+2*u*t*p[1][1]+t*t*p[2][1]]};
+// Wanted level: hitting traffic or knocking down a pedestrian raises heat, and a police car gives chase.
+const hud=document.createElement('div');hud.id='heat';hud.style.cssText='position:absolute;left:50%;top:76px;transform:translateX(-50%);color:#ffd166;font:600 20px system-ui;letter-spacing:.12em;text-shadow:0 1px 3px #000a;white-space:nowrap';$('ui').append(hud);
+const heat={level:0,cool:0,bust:0,lastHit:-9,fines:0};let cop=null;
+function raise(why){if(elapsed-heat.lastHit<2.5)return;heat.lastHit=elapsed;heat.level=Math.min(3,heat.level+1);heat.cool=0;toastMsg((heat.level===1?'Police alerted: ':'Wanted level up: ')+why)}
+const note=document.createElement('div');note.style.cssText='position:absolute;left:50%;top:104px;transform:translateX(-50%);color:#ffe6a8;font:600 15px system-ui;text-shadow:0 1px 3px #000a;white-space:nowrap';$('ui').append(note);let noteUntil=0;
+function toastMsg(t){note.textContent=t;noteUntil=elapsed+4}
+function buildCop(src,paint){const g=new R.Group(),body=new R.Mesh(bake(src,mt=>mt===paint?new R.Color(0x14213d):null),lifeMat);g.add(body);
+ const bb=(body.geometry.computeBoundingBox(),body.geometry.boundingBox),W=bb.max.x-bb.min.x,Lz=bb.max.z-bb.min.z,H=bb.max.y-bb.min.y,cz=(bb.max.z+bb.min.z)/2;
+ const door=new R.Mesh(new R.BoxGeometry(W+.04,H*.22,Lz*.42),new R.MeshStandardMaterial({color:0xf2f2ee}));door.position.set(0,bb.min.y+H*.42,cz);g.add(door);
+ const bar=new R.Mesh(new R.BoxGeometry(W*.8,.14,.5),new R.MeshStandardMaterial({color:0x222})),red=new R.Mesh(new R.BoxGeometry(W*.38,.3,.56),new R.MeshBasicMaterial({color:0xff2020,toneMapped:false})),blue=new R.Mesh(red.geometry,new R.MeshBasicMaterial({color:0x2050ff,toneMapped:false}));
+ const top=bb.max.y;bar.position.set(0,top+.07,cz);red.position.set(-W*.2,top+.2,cz);blue.position.set(W*.2,top+.2,cz);g.add(bar,red,blue);g.userData={red,blue};g.visible=false;scene.add(g);return g}
+function spawnCop(me){let best=null;for(let k=0;k<30&&!best;k++){const a=lr()*6.283,r=90+lr()*40,x=me.x+Math.sin(a)*r,z=me.z+Math.cos(a)*r,y=surface(x,z);if(y>=1.4&&!blocked(x,z,y,1.4))best=[x,z]}
+ if(!best){let bd=Infinity;for(const p of pads){const d=Math.hypot(p[0]-me.x,p[1]-me.z);if(d>70&&d<bd){bd=d;best=p}}}cop.position.set(best[0],surface(best[0],best[1]),best[1]);cop.userData.speed=0;cop.visible=true;toastMsg('A police car is on its way')}
+function police(dt,me,onFoot){if(heat.level&&!cop.visible)spawnCop(me);if(!cop.visible){hud.textContent='';return}
+ const u=cop.userData,p=cop.position,dx=me.x-p.x,dz=me.z-p.z,d=Math.hypot(dx,dz);hud.textContent='★'.repeat(heat.level)+'☆'.repeat(3-heat.level)+(heat.level?'':' · lost them');
+ const fl=Math.sin(elapsed*14)>0;u.red.material.color.setHex(fl?0xff2020:0x300404);u.blue.material.color.setHex(fl?0x08103a:0x2050ff);
+ if(!heat.level){u.speed*=1-Math.min(1,dt*2);if(d>140)cop.visible=false;return}
+ const want=Math.atan2(dx,dz);let r=want-cop.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));cop.rotation.y+=Math.max(-2.2*dt,Math.min(2.2*dt,r));
+ const top=[0,24,26.5,29][heat.level],target=d<7?0:Math.min(top,d*1.2)*(Math.abs(r)>1.2?.4:1);u.speed+=(target-u.speed)*Math.min(1,dt*(target<u.speed?4:1.6));
+ const nx=p.x+Math.sin(cop.rotation.y)*u.speed*dt,nz=p.z+Math.cos(cop.rotation.y)*u.speed*dt,y=surface(nx,nz);
+ if(y>-.5&&!blocked(nx,nz,y,1.2)){p.x=nx;p.z=nz;p.y=y}else{cop.rotation.y+=dt*2.5;u.speed*=.6}
+ const slow=onFoot||Math.abs(ride.speed)<3;
+ if(d<7&&slow){heat.bust+=dt;if(heat.bust>2.5)busted()}else heat.bust=Math.max(0,heat.bust-dt);
+ if(d>150){heat.cool+=dt;if(heat.cool>12){heat.level=Math.max(0,heat.level-1);heat.cool=0;toastMsg(heat.level?'Wanted level down':'You lost the police')}}else heat.cool=Math.max(0,heat.cool-dt*.5);
+ if(heat.bust>0)hud.textContent+=' · BUSTED in '+Math.max(0,2.5-heat.bust).toFixed(1)+'s'}
+function busted(){const fine=50*heat.level,sv=window.missions?.save;if(sv){sv.cash=Math.max(0,sv.cash-fine);try{localStorage.setItem('leonida.save',JSON.stringify(sv))}catch{}}heat.fines+=fine;heat.level=0;heat.bust=0;heat.cool=0;if(ride)ride.speed=0;toastMsg('Busted. Fined $'+fine+'. Drive carefully near traffic and people.')}
+const fwd=new V(),rel=new V(),ofw=new V();
+function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if(!dt)return;const me=ride?ride.g.position:player.position,inCar=ride&&ride.kind!=='plane'&&ride.kind!=='boat';
+ for(const c of traffic){const pos=c.mesh.position;fwd.set(Math.sin(c.mesh.rotation.y),0,Math.cos(c.mesh.rotation.y));
+  // Brake for the player and for cars ahead heading the same way; cars crossing a junction don't block each other.
+  let clear=true;for(const t of [null,...traffic]){if(t===c)continue;const o=t?t.mesh.position:me;rel.subVectors(o,pos);rel.y=0;const ahead=rel.dot(fwd),side=Math.abs(rel.x*fwd.z-rel.z*fwd.x);if(!(ahead>0&&ahead<11&&side<3.2))continue;if(t){ofw.set(Math.sin(t.mesh.rotation.y),0,Math.cos(t.mesh.rotation.y));if(ofw.dot(fwd)<.5)continue}clear=false;break}
+  let target=clear?c.max:0;
+  if(!c.turn){const L=laneAt(c.from,c.to,0).L,gap=L-STOP-c.s;if(gap>-1&&gap<40){c.light=lightAt(c.to,c.from);if(c.light==='red'||c.light==='amber'&&gap>6)target=Math.min(target,Math.max(0,gap-1)*.7)}}
+  c.speed+=(target-c.speed)*Math.min(1,dt*(target>c.speed?1.2:5));const ds=c.speed*dt;
+  let x,z,yaw;
+  if(c.turn){const T=c.turn;T.t+=ds/T.len;if(T.t>=1){c.from=T.from;c.to=T.to;c.s=TURN;c.turn=null}else{[x,z]=bez(T.pts,T.t);const [x2,z2]=bez(T.pts,Math.min(1,T.t+.02));yaw=Math.atan2(x2-x,z2-z)}}
+  if(!c.turn&&x===undefined){c.s+=ds;const l=laneAt(c.from,c.to,c.s);if(c.s>=l.L-TURN){startTurn(c);[x,z]=bez(c.turn.pts,0)}else{x=l.x;z=l.z}yaw=Math.atan2(l.dx,l.dz)}
+  pos.set(x,surface(x,z),z);let d=yaw-c.mesh.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));c.mesh.rotation.y+=d*Math.min(1,dt*8);
+  // Bumping a car with the player's vehicle knocks it back and draws police attention.
+  if(inCar&&Math.hypot(me.x-x,me.z-z)<3.4){if(Math.abs(ride.speed)>6)raise('crashed into traffic');ride.speed*=-.3;const k=1/(Math.hypot(me.x-x,me.z-z)||1);me.x+=(me.x-x)*k*.6;me.z+=(me.z-z)*k*.6}}
+ if(lampMesh){signals.forEach((q,k)=>{const st=lightAt(q.to,q.from);for(let n=0;n<3;n++)lampMesh.setColorAt(k*3+n,tmpC.setHex(lampOn[st][n]))});lampMesh.instanceColor.needsUpdate=true}
  for(const p of peds){const m=p.mesh,pos=m.position;
-  if(ride&&Math.abs(ride.speed)>4){const d=Math.hypot(me.x-pos.x,me.z-pos.z);if(d<8){p.dodge=.8;const k=1/(d||1);p.dx=(pos.x-me.x)*k;p.dz=(pos.z-me.z)*k}}
+  if(p.down>0){p.down-=dt;if(p.down<=0){const [x,z]=freeSpot(p.pad);pos.set(x,surface(x,z),z);m.rotation.set(0,0,0);p.tx=x;p.tz=z}continue}
+  if(ride&&Math.abs(ride.speed)>4){const d=Math.hypot(me.x-pos.x,me.z-pos.z);
+   if(inCar&&d<2.1&&Math.abs(ride.speed)>12){p.down=5;m.rotation.set(-Math.PI/2,ride.a,0,'YXZ');pos.y=surface(pos.x,pos.z)+.3;ride.speed*=.7;raise('hit a pedestrian');continue}
+   if(d<8){p.dodge=.8;const k=1/(d||1);p.dx=(pos.x-me.x)*k;p.dz=(pos.z-me.z)*k}}
   if(p.dodge>0){p.dodge-=dt;const nx=pos.x+p.dx*6*dt,nz=pos.z+p.dz*6*dt;if(surface(nx,nz)>=1.4){pos.x=nx;pos.z=nz}m.rotation.y=Math.atan2(p.dx,p.dz)}
   else if(p.wait>0)p.wait-=dt;
   else{const dx=p.tx-pos.x,dz=p.tz-pos.z,d=Math.hypot(dx,dz);if(d<.6){[p.tx,p.tz]=freeSpot(p.pad);p.wait=1+lr()*4}else{const nx=pos.x+dx/d*p.speed*dt,nz=pos.z+dz/d*p.speed*dt,y=surface(nx,nz);if(y<1.4||blocked(nx,nz,y,.35)){[p.tx,p.tz]=freeSpot(p.pad)}else{pos.x=nx;pos.z=nz}let r=Math.atan2(dx,dz)-m.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));m.rotation.y+=r*Math.min(1,dt*6)}}
   const walking=p.wait<=0||p.dodge>0;pos.y=surface(pos.x,pos.z)+(walking?Math.abs(Math.sin(elapsed*8+p.speed*9))*.09:0)}
- window.ambient={traffic:traffic.length,peds:peds.length,moving:traffic.filter(c=>c.speed>1).length,first:traffic[0]&&[Math.round(traffic[0].mesh.position.x),Math.round(traffic[0].mesh.position.z)]}}
-window.ambientParts={traffic,peds};
+ police(dt,me,!ride);if(elapsed>noteUntil)note.textContent='';
+ window.ambient={traffic:traffic.length,peds:peds.length,moving:traffic.filter(c=>c.speed>1).length,turning:traffic.filter(c=>c.turn).length,waiting:traffic.filter(c=>c.speed<.5&&c.light&&c.light!=='green').length,down:peds.filter(p=>p.down>0).length,heat:heat.level,cop:cop.visible&&[Math.round(cop.position.x),Math.round(cop.position.z),Math.round(cop.userData.speed)],fines:heat.fines,first:traffic[0]&&[Math.round(traffic[0].mesh.position.x),Math.round(traffic[0].mesh.position.z)]}}
+window.ambientParts={traffic,peds,signals,heat,step:()=>step(),get cop(){return cop},raise:w=>{heat.lastHit=-9;raise(w)},lightAt};
 const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene){if(!built&&window.renderStats)build();if(built)step()}base(s,c)};
 })();
 </script>

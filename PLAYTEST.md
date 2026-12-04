@@ -69,10 +69,20 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
 - **Marker placement:** every ground marker was checked against the game's own ground and collision rules. Road and pad markers sit on drivable ground with no wall, buoys are on water, and sign markers are walkable. Two markers were inside buildings and were moved to the nearest free spot.
 - **Not yet driven end to end with real keys:** every job, because the game runs below 1 fps in software WebGL here. Race time limits are estimates (route length at about 36 units/s), so they may be too tight or too loose.
 
-## Traffic and pedestrians (added 2026-12-04)
+## Traffic, lights, pedestrians and police (added 2026-12-04)
 
-- **Traffic:** 10 cars drive the roads between districts in the right-hand lane and pick a new road at each district centre. They brake for the player and for cars ahead. Driving into one knocks your car back.
-- **Pedestrians:** 16 people walk between random spots in the six districts, pausing now and then. They jump aside when you drive at them above walking speed. They don't take damage.
-- **Tested:** the game loads with no errors. All 10 cars and 16 pedestrians spawn, and the cars kept moving through the capture. A wide shot shows cars in their lane on the Vice Beach roads and a pedestrian on the pad. Draw calls are about 170.
-- **Scripted checks (teleport, not real keys):** with the player's car parked 8 m ahead of a traffic car in its lane, the traffic car slowed to 0.03 units/s and stopped about 1.8 m later. Placing the player's car 2 m from a traffic car at speed 20 reversed it to about −0.4. Driving at a pedestrian at speed 10 made them jump about 4 m aside. No errors.
+- **Traffic:** 10 cars drive the roads between districts in the right-hand lane. At each district centre they follow a curve onto a new road instead of turning on the spot. They brake for the player and for cars ahead going the same way. Driving into one knocks your car back.
+- **Traffic lights:** each of the 16 roads into a district centre has a signal 22 m before the junction. Roads at each junction take turns: 14 s green, then 2 s amber. Traffic stops at the line on red, and on amber unless it's already too close to stop. The lights are a visual cue only and don't apply to the player.
+- **Pedestrians:** 16 people walk between random spots in the six districts, pausing now and then. They jump aside when you drive at them above walking speed. If you hit one above about 27 mph, they fall over and get back up somewhere else 5 s later.
+- **Wanted level:** crashing into traffic above about 13 mph, or knocking someone down, adds a star (up to 3). The stars and police messages appear under the district banner.
+  - **The chase:** a police car with a flashing light bar spawns about 100 m away and chases you. Its top speed rises with each star: 54, 59 and 65 mph. Your car tops out near 57 mph.
+  - **Busted:** if it stays within 7 m while you're on foot or below about 7 mph for 2.5 s, you're busted. You're fined $50 per star, and the wanted level clears.
+  - **Escaping:** stay more than 150 m away for 12 s and you lose a star, and the police leave once all the stars are gone.
+- **Tested:** the game loads with no errors. All 10 cars, 16 pedestrians, 16 signals and the police car are created, and the cars kept moving through the capture. Draw calls are about 170 before the new parts; the signals add two instanced draws.
+- **Scripted checks (teleport, not real keys):**
+  - With the player's car parked 8 m ahead of a traffic car in its lane, the traffic car slowed to 0.03 units/s and stopped about 1.8 m later. Placing the player's car 2 m from a traffic car at speed 20 reversed it to about −0.4. Driving at a pedestrian at speed 10 made them jump about 4 m aside.
+  - A traffic car stopped 1.35 m before the line on red, then curved onto the next road, moving at most 1 m per 0.05 s step.
+  - Over 200 simulated seconds, traffic made 54 turns and no car was stuck for more than 13 s, so there was no gridlock. A traffic car does wait as long as the player stands in its lane.
+  - Hitting a pedestrian at speed 20 knocked them down and added a star. A crash into traffic also added a star.
+  - The police car spawned 108 m away and closed to 30 m in 4 s. Parking next to it busted the player and fined $50. Holding the player 400 m away lost the police after 12 s.
 - **Not tested with real keys:** all of the above, because of the frame rate here.
