@@ -114,7 +114,8 @@ This round used real keyboard and mouse events sent through DevTools (`Input.dis
 | Driving test (second session) | Passed, $220, stopping at red lights along the route |
 | VIP Vice Beach → Mount Kalaga (second session) | Passed, $380, with no offences |
 | Coastal flight (third session) | Passed, $500: took off, flew all seven rings, landed on the VCIA runway and stopped. The player was placed next to the plane before the job; every input after that was real |
-| Cloud base (third session) | Failed (out of time): the plane ran along the ground into the invisible map edge at x = −1100 and was held there at 7 mph, too slow to climb (bug 6). The test driver only held W and didn't turn |
+| Cloud base (third session) | First try failed (out of time): the plane ran along the ground into the invisible map edge at x = −1100 and was held there at 7 mph, too slow to climb (bug 6). After the fix: passed, $220 (climbed past 350 ft, landed and stopped) |
+| Keys harbour run (third session) | Buoys 1–6 reached with real keys from the marina in under 30 s. Buoy 7 sits east of Shoeless Keys while buoy 6 is west of it, so the boat has to go back round the north side; the straight line, which the minimap line also shows, runs over the island. The test driver only steers straight at markers, so it beached there |
 
 Bugs found and fixed:
 
@@ -125,9 +126,11 @@ Bugs found and fixed:
 - **Vehicles soft-locked at the map edge (bug 6).** The world ends at ±1100 with an invisible wall and no message. A vehicle that reaches it stays held against it at a crawl, and the plane can't climb below about 25 mph. A vehicle within 10 m of the edge and heading outward is now turned back towards the island, with the note "Edge of the map · turning back". With the plane parked at the west edge facing out and only W held, it turned round, took off and climbed to 115 when R was added.
 - **Wait for green could not be finished after driving away.** If you stopped at a red light and then drove off somewhere else, the second step could never complete. Leaving the light now resets the job to "stop at a red light", with a message.
 
-Not covered by real-key runs in the time available: the last buoy of the boat run, Cloud base after the edge fix, the rest of sightseeing, the J tour, Most wanted, the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
+Not covered by real-key runs in the time available: the last buoy of the boat run (needs a route around the island), the rest of sightseeing, the J tour, Most wanted, the other courier and race routes, and the remaining taxi fares. Those were covered only by the earlier scripted checks.
 
 Polish notes from watching the runs (not changed):
+
+- Keys harbour run: buoy 7 is behind the island from buoy 6, and the minimap line points straight over land. Moving buoy 7 to the north side, or adding a buoy on the way back, would make the route readable.
 
 - The tutorial's "drive to the yellow marker" step uses a fixed marker at Vice Beach. A player who gets into a different car, such as the one at Grassrivers, is sent 475 m or more across the map for step 2.
 
