@@ -743,6 +743,7 @@ function step(){const dt=Math.max(0,Math.min(elapsed-prevT,.1));prevT=elapsed;if
   else{const dx=p.tx-pos.x,dz=p.tz-pos.z,d=Math.hypot(dx,dz);if(d<.6){[p.tx,p.tz]=freeSpot(p.pad);p.wait=1+lr()*4}else{const nx=pos.x+dx/d*p.speed*dt,nz=pos.z+dz/d*p.speed*dt,y=surface(nx,nz);if(y<1.4||blocked(nx,nz,y,.35)){[p.tx,p.tz]=freeSpot(p.pad)}else{pos.x=nx;pos.z=nz}let r=Math.atan2(dx,dz)-m.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));m.rotation.y+=r*Math.min(1,dt*6)}}
   const walking=p.wait<=0||p.dodge>0;pos.y=surface(pos.x,pos.z)+(walking?Math.abs(Math.sin(elapsed*8+p.speed*9))*.09:0)}
  window.ambient={traffic:traffic.length,peds:peds.length,moving:traffic.filter(c=>c.speed>1).length,first:traffic[0]&&[Math.round(traffic[0].mesh.position.x),Math.round(traffic[0].mesh.position.z)]}}
+window.ambientParts={traffic,peds};
 const base=renderer.render.bind(renderer);renderer.render=(s,c)=>{if(s===scene){if(!built&&window.renderStats)build();if(built)step()}base(s,c)};
 })();
 </script>

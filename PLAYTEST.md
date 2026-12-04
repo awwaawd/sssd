@@ -74,4 +74,5 @@ A first-run tutorial starts automatically. After it, press **O** for the job boa
 - **Traffic:** 10 cars drive the roads between districts in the right-hand lane and pick a new road at each district centre. They brake for the player and for cars ahead. Driving into one knocks your car back.
 - **Pedestrians:** 16 people walk between random spots in the six districts, pausing now and then. They jump aside when you drive at them above walking speed. They don't take damage.
 - **Tested:** the game loads with no errors. All 10 cars and 16 pedestrians spawn, and the cars kept moving through the capture. A wide shot shows cars in their lane on the Vice Beach roads and a pedestrian on the pad. Draw calls are about 170.
-- **Not tested:** braking for the player, the collision knock-back, and pedestrian dodging have not been seen in the browser.
+- **Scripted checks (teleport, not real keys):** with the player's car parked 8 m ahead of a traffic car in its lane, the traffic car slowed to 0.03 units/s and stopped about 1.8 m later. Placing the player's car 2 m from a traffic car at speed 20 reversed it to about −0.4. Driving at a pedestrian at speed 10 made them jump about 4 m aside. No errors.
+- **Not tested with real keys:** all of the above, because of the frame rate here.
